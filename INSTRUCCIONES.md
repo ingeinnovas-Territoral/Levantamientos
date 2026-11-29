@@ -111,6 +111,11 @@ Con el iPad conectado:
   - Arrastra la línea de la cota para alejarla y las puntas para cambiar lo que mide.
   - En el cuadro puedes poner un texto en lugar del número (por ejemplo "aprox.").
   - Se borra con el borrador o con el botón del cuadro, y ↶ deshace.
+- **Texto:** toca en el plano donde va y escríbelo con el lápiz (también hay sugerencias como "A demoler", "Humedad", "Sin pañete").
+  - Para dos renglones escribe **/** entre ellos, por ejemplo: Muro con humedad / revisar.
+  - En el cuadro eliges tamaño (chico, mediano, grande, título), color, negrilla y giro (90° o de 15 en 15°).
+  - Arrástralo con el lápiz para moverlo. Con la herramienta Texto, tocar un texto sin moverlo abre la ventana para corregirlo.
+  - Se borra con el borrador o con el botón del cuadro, y ↶ deshace. Sale en el PDF y en el DXF (capa TEXTOS).
 - **Puerta, Ventana y Vano:** toca el muro donde va y arrástralo a su sitio. Los puntos de los extremos cambian el ancho.
 - **Cubierta:** al tocar la herramienta eliges la forma y la dibujas con el lápiz.
   - **Rectangular, bóveda o anillo/estadio:** arrastra de una esquina a la otra.

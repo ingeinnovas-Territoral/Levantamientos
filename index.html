@@ -251,6 +251,7 @@ main.nopanel aside{display:none}
 .pin button{height:36px;border-radius:7px;border:1px solid #ccc;background:#fff;color:#14181a;padding:0 10px;cursor:pointer;font-size:14px}
 .pin button.pri{background:#14181a;color:#fff;border-color:#14181a}
 .rail button{height:42px!important}.rail{gap:2px!important;max-height:calc(100% - 20px);overflow-y:auto;scrollbar-width:none}
+@media (max-height:900px){.rail button{height:37px!important;font-size:9.5px}.rail button svg{width:19px;height:19px}}
 .npop{position:fixed;inset:0;z-index:40;background:rgba(10,14,16,.28);display:flex;justify-content:center;align-items:flex-start;padding-top:14vh}
 .npbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.25);padding:14px;width:min(440px,92vw);display:flex;flex-direction:column;gap:10px}
 .npbox b{font-size:15px}
@@ -353,7 +354,7 @@ main.nopanel aside{display:none}
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=31;
+const APPVER=32;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -695,7 +696,7 @@ function planDL(piso,opt={}){
   cornerFills(piso).forEach(c=>{const rn=c.A.w.reno||'exist';dl.push({k:'poly',pts:c.pts,closed:1,fill:'wall',fc:rn==='nuevo'?'#bfe3c8':rn==='demoler'?'#f7dcd8':undefined,st:null,ly:'MUROS'})});
   zonesDL(dl,piso,interactive,'lbl');
   P.elements.filter(e=>(e.piso||1)===piso).forEach(e=>elPlan(dl,e,interactive&&sel.t==='el'&&sel.eid===e.id,pn[e.id]));
-  roofsDL(dl,piso,opt);slabsDL(dl,piso,opt);stairsDL(dl,piso,opt);sectionsPlanDL(dl,opt);linesDL(dl,piso,interactive);
+  roofsDL(dl,piso,opt);slabsDL(dl,piso,opt);stairsDL(dl,piso,opt);sectionsPlanDL(dl,opt);linesDL(dl,piso,interactive);textsDL(dl,piso,interactive);
   /* cotas de los demás elementos */
   if(dk('gen'))genDimsDL(dl,piso);
   P.elements.filter(e=>(e.piso||1)===piso).forEach(e=>{const c=CAT[e.type]||{},isS=interactive&&sel.t==='el'&&sel.eid===e.id;if(isS)elDimsDL(dl,e,true);else if(dk('el')&&c.fill==='col')elDimsDL(dl,e,false)});
@@ -793,7 +794,7 @@ function renderDL(c,dl,tf,k){
     const s=STY[it.st]||STY.ink;
     if(it.k==='text'){if(!it.s)continue;const px=Math.max(it.halo?11:9,it.mm*PXMM);const [sx,sy]=tf(it.p[0],it.p[1]);c.save();c.translate(sx,sy);c.rotate(-(it.ang||0));c.font=(it.bold?'600 ':'')+px+'px '+(it.font==='num'?COL.num:COL.font);c.textAlign=it.al==='l'?'left':'center';c.textBaseline='alphabetic';
       let tx=0;if(it.fit!=null){const tw=c.measureText(it.s).width,sl=it.fit*k;if(sl<3){c.restore();continue}if(sl<tw+8)tx=sl/2+tw/2+5}
-      const ty=-(it.dy||0)*PXMM;if(it.halo){c.lineJoin='round';c.lineWidth=4;c.strokeStyle=COL.paper;c.strokeText(it.s,tx,ty)}c.fillStyle=COL[(STY[it.st]||STY.ink)[1]]||COL.ink;c.fillText(it.s,tx,ty);c.restore();continue}
+      const ty=-(it.dy||0)*PXMM;if(it.halo){c.lineJoin='round';c.lineWidth=4;c.strokeStyle=COL.paper;c.strokeText(it.s,tx,ty)}c.fillStyle=it.sc||COL[(STY[it.st]||STY.ink)[1]]||COL.ink;c.fillText(it.s,tx,ty);c.restore();continue}
     c.beginPath();
     if(it.k==='poly'){it.pts.forEach((p,i)=>{const [x,y]=tf(p[0],p[1]);i?c.lineTo(x,y):c.moveTo(x,y)});if(it.closed)c.closePath()}
     else if(it.k==='line'){const [x1,y1]=tf(it.a[0],it.a[1]),[x2,y2]=tf(it.b[0],it.b[1]);c.moveTo(x1,y1);c.lineTo(x2,y2)}
@@ -815,6 +816,7 @@ const curSpace=()=>P.spaces.find(s=>s.id===sel.sid);
 const curWall=()=>{const s=curSpace();return s&&s.walls.find(w=>w.id===sel.wid)};
 const curEl=()=>P.elements.find(e=>e.id===sel.eid);
 function hitPlan(p,noRoof){
+  {const ht=hitText(p);if(ht)return ht}
   {const hd=hitMDim(p);if(hd)return hd}
   {const hl=hitLine(p);if(hl)return hl}
   {const hc=hitSection(p);if(hc)return hc}
@@ -1299,6 +1301,7 @@ const ICO={
   redo:'<path d="M15 7l4.5 4.5L15 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 11.5h-9a5 5 0 0 0 0 10h2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   medida:'<path d="M3 16l13-13 5 5L8 21z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7 12l2 2M10 9l2 2M13 6l2 2" stroke="currentColor" stroke-width="1.6"/>',
+  texto:'<path d="M5 6h14M12 6v13M9 19h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   cota:'<path d="M3 12h18M3 8v8M21 8v8M3 12l3-2.5M3 12l3 2.5M21 12l-3-2.5M21 12l-3 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   sel:'<path d="M6 3l12 9-5.5 1.2L15 19l-2.4 1.1-2.6-5.7L6 18z" fill="currentColor"/>',
   muro:'<path d="M4 7h16v10H4z" fill="none" stroke="currentColor" stroke-width="3"/>',
@@ -1313,7 +1316,7 @@ const ICO={
   pat:'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v6M12 16v.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   dedo:'<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-2.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4.3 15a1.6 1.6 0 0 1 2.5-2L9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
 };
-const TOOLS=[['sel','Mover'],['borrar','Borrar'],['muro','Muro'],['esp','Espacio'],['lin','Líneas'],['cota','Medir'],['puerta','Puerta'],['ventana','Ventana'],['vano','Vano'],['cub','Cubierta'],['losa','Losa'],['esc','Escalera'],['el','Elemento'],['pat','Daño'],['foto','Foto'],['corte','Corte']];
+const TOOLS=[['sel','Mover'],['borrar','Borrar'],['muro','Muro'],['esp','Espacio'],['lin','Líneas'],['cota','Medir'],['texto','Texto'],['puerta','Puerta'],['ventana','Ventana'],['vano','Vano'],['cub','Cubierta'],['losa','Losa'],['esc','Escalera'],['el','Elemento'],['pat','Daño'],['foto','Foto'],['corte','Corte']];
 function renderRail(){
   const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
   $('#rail').innerHTML=TOOLS.map(([k,n])=>`<button data-tool="${k}" aria-pressed="${view.tool===k}" title="${n}">${svg(k)}<span>${n}</span></button>`).join('')+
@@ -1335,7 +1338,7 @@ function setTool(t){
   $('#stairpal').hidden=t!=='esc';if(t==='esc')renderStairPal();$('#slabpal').hidden=t!=='losa';if(t==='losa')renderSlabPal();if(t!=='losa')sdraft=null;
   $('#oppal').hidden=!(t==='puerta'||t==='ventana');if(t==='puerta'||t==='ventana'){opPalMode='tool';renderOpPal(t)}
   view.tool=t;if(t==='cub'&&!view.roofs){view.roofs=true;$('#tRoof').classList.add('on');$('#tRoof').setAttribute('aria-pressed','true')}renderRail();$('#elpal').hidden=t!=='el';if(t==='el')renderPal();hideQ();
-  const tips={cota:'Arrastra el lápiz de un punto a otro: se pega a las esquinas, a las caras de los muros y a los bordes de vanos. La cota queda guardada; arrástrala para alejarla.',esp:'Toca dentro de un cuarto encerrado por muros: se vuelve espacio y le pones el nombre.',foto:'Toca el sitio del plano donde estás y toma la foto. Queda marcada con una cámara; tócala para dibujar las medidas encima.',borrar:'Toca lo que quieras borrar, o pasa el lápiz por encima de varios muros, puertas, ventanas y elementos para borrarlos de una vez. ↶ deshace.',muro:'Dibuja cada muro con el lápiz: toca el punto de inicio y arrastra. Se ajusta a 90° y a las esquinas. Termina en el punto inicial para cerrar.',puerta:'Toca un muro para poner la puerta y arrástrala a su sitio.',ventana:'Toca un muro para poner la ventana y arrástrala a su sitio.',vano:'Toca un muro para poner el vano y arrástralo a su sitio.',pat:'Toca donde está el daño. Luego puedes arrastrarlo.',losa:'Arrastra de esquina a esquina, o toca dentro de un espacio para crear su losa.',esc:'Arrastra desde el arranque hacia donde sube la escalera.',corte:'Dibuja la línea de corte con el lápiz. La flecha indica hacia dónde se mira.',cub:'Elige la forma de la cubierta y dibújala con el lápiz. Si tocas dentro de un espacio, se cubre con alero de 0.50 m.',el:'Elige el elemento y tócalo en el plano. Después lo arrastras con el lápiz.'};
+  const tips={texto:'Toca en el plano donde va el texto y escríbelo con el lápiz. Toca un texto que ya está para moverlo o cambiarlo.',cota:'Arrastra el lápiz de un punto a otro: se pega a las esquinas, a las caras de los muros y a los bordes de vanos. La cota queda guardada; arrástrala para alejarla.',esp:'Toca dentro de un cuarto encerrado por muros: se vuelve espacio y le pones el nombre.',foto:'Toca el sitio del plano donde estás y toma la foto. Queda marcada con una cámara; tócala para dibujar las medidas encima.',borrar:'Toca lo que quieras borrar, o pasa el lápiz por encima de varios muros, puertas, ventanas y elementos para borrarlos de una vez. ↶ deshace.',muro:'Dibuja cada muro con el lápiz: toca el punto de inicio y arrastra. Se ajusta a 90° y a las esquinas. Termina en el punto inicial para cerrar.',puerta:'Toca un muro para poner la puerta y arrástrala a su sitio.',ventana:'Toca un muro para poner la ventana y arrástrala a su sitio.',vano:'Toca un muro para poner el vano y arrástralo a su sitio.',pat:'Toca donde está el daño. Luego puedes arrastrarlo.',losa:'Arrastra de esquina a esquina, o toca dentro de un espacio para crear su losa.',esc:'Arrastra desde el arranque hacia donde sube la escalera.',corte:'Dibuja la línea de corte con el lápiz. La flecha indica hacia dónde se mira.',cub:'Elige la forma de la cubierta y dibújala con el lápiz. Si tocas dentro de un espacio, se cubre con alero de 0.50 m.',el:'Elige el elemento y tócalo en el plano. Después lo arrastras con el lápiz.'};
   if(tips[t])toast(tips[t]);
   renderChip();buildDL();draw2D();
 }
@@ -1447,6 +1450,7 @@ function dragApply(d,q){
   if(d.kind==='secmv'){const c=d.obj,sh=[r5(dl0[0]),r5(dl0[1])];c.a=add(d.a0,sh);c.b=add(d.b0,sh);live={p:q,t:'Mover corte'};return}
   if(d.kind==='newstair'){let B=rdrag(d.A,snapPt(q));const dd=sub(B,d.A);if(Math.abs(dd[0])<Math.abs(dd[1])*.15)B=[d.A[0],B[1]];else if(Math.abs(dd[1])<Math.abs(dd[0])*.15)B=[B[0],d.A[1]];d.B=B;live={p:q,t:stairTxt(stairFromDrag(d))};return}
   if(d.kind==='newslab'||d.kind==='newsec'||d.kind==='newstair'){let B=rdrag(d.A,snapPt(q));if(d.kind!=='newslab'){const dd=sub(B,d.A);if(Math.abs(dd[0])<Math.abs(dd[1])*.15)B=[d.A[0],B[1]];else if(Math.abs(dd[1])<Math.abs(dd[0])*.15)B=[B[0],d.A[1]]}d.B=B;live={p:q,t:d.kind==='newslab'?f2(Math.abs(B[0]-d.A[0]))+' × '+f2(Math.abs(B[1]-d.A[1])):f2(len(sub(B,d.A)))+' m'};return}
+  if(d.kind==='txmv'){const t=d.obj,dd=sub(q,d.p0);t.x=Math.round((d.o0[0]+rl(dd[0]))*1000)/1000;t.y=Math.round((d.o0[1]+rl(dd[1]))*1000)/1000;live={p:q,t:'Mover texto'};return}
   if(d.kind==='newdim'){const sn=snapDim(q,d.pts,d.faces,d.A);let B=sn.p;if(!sn.k&&(view.dimMode||'al')==='al'){const dd=sub(B,d.A);if(Math.abs(dd[0])<Math.abs(dd[1])*.07)B=[d.A[0],B[1]];else if(Math.abs(dd[1])<Math.abs(dd[0])*.07)B=[B[0],d.A[1]]}d.B=B;d.bk=sn.k;const g=mDimPts({a:d.A,b:B,m:view.dimMode});live={p:q,t:f2(g.L)+' m'};return}
   if(d.kind==='dma'||d.kind==='dmb'){const dm=d.obj,o=d.kind==='dma'?dm.b:dm.a,sn=snapDim(q,d.pts,d.faces,o);if(d.kind==='dma')dm.a=sn.p;else dm.b=sn.p;live={p:q,t:f2(mDimPts(dm).L)+' m'};return}
   if(d.kind==='dmoff'){const dm=d.obj,g=mDimPts(dm),v=sub(q,g.A);dm.off=Math.round(((v[0]*g.N[0]+v[1]*g.N[1])-d.grab)*100)/100;live={p:q,t:f2(g.L)+' m'};return}
@@ -1514,6 +1518,7 @@ function toolDown(p,pt){
     return dragFor(hit,p);
   }
   if(t==='borrar')return eraseDown(p);
+  if(t==='texto'){const ht=hitText(p);if(ht){sel=ht;const tx=curTxt();return startDrag('txmv',p,{obj:tx,o0:[tx.x,tx.y]})}return{kind:'newtxt',p0:p,moved:false}}
   if(t==='cota'){const h=sel.t==='dim'&&hitHandle(p);if(h&&['dma','dmb','dmoff'].includes(h.k))return dimHandleDrag(h,p);const hd=hitMDim(p);if(hd){sel=hd;return dimHandleDrag({k:'dmoff'},p)}
     const pts=dimSnapPts(),faces=dimFaces(),sn=snapDim(p,pts,faces,null);return{kind:'newdim',A:sn.p,ak:sn.k,pts,faces,p0:p,moved:false,snap:snapshot()}}
   if(t==='lin'){const sp=snapPt(p);if((view.linMode||'linea')==='linea')return{kind:'newlin',A:sp.p,p0:p,moved:false,snap:snapshot()};return{kind:'lpt',A:sp.p,p0:p,moved:false,snap:snapshot()}}
@@ -1530,6 +1535,7 @@ function toolDown(p,pt){
 function dimHandleDrag(h,p){const dm=curDim();if(!dm)return null;const x={obj:dm,pts:dimSnapPts().filter(v=>len(sub(v,dm.a))>1e-6&&len(sub(v,dm.b))>1e-6),faces:dimFaces()};
   if(h.k==='dmoff'){const g=mDimPts(dm),v=sub(p,g.A);x.grab=(v[0]*g.N[0]+v[1]*g.N[1])-g.off}return startDrag(h.k,p,x)}
 function dragFor(hit,p){
+  if(hit.t==='text'){sel=hit;const tx=curTxt();return startDrag('txmv',p,{obj:tx,o0:[tx.x,tx.y]})}
   if(hit.t==='dim'){sel=hit;return dimHandleDrag({k:'dmoff'},p)}
   if(hit.t==='el'){const e=P.elements.find(x=>x.id===hit.eid);sel=hit;return startDrag('el',p,{obj:e,o0:[e.x,e.y],sel:hit})}
   if(hit.t==='op'){const s=P.spaces.find(x=>x.id===hit.sid),w=s.walls.find(x=>x.id===hit.wid),o=w.openings.find(x=>x.id===hit.oid);const g=geom(s),sg=g.segs[s.walls.indexOf(w)],lp=toL(s,p),al=(lp[0]-sg.a[0])*sg.d[0]+(lp[1]-sg.a[1])*sg.d[1];sel=hit;return startDrag('op',p,{obj:o,s,w,grab:al-o.off,sel:hit})}
@@ -1624,6 +1630,8 @@ function endPtr(e){if(lpEnd(e))return;const was=ptrs.get(e.pointerId);ptrs.delet
     if(d.kind==='tapsel'){renderAll();return}
     if(d.kind==='erase'){eraseUp(d);return}
     if(d.kind==='tapphoto'){if(d.moved){undoS.push(d.snap);if(undoS.length>60)undoS.shift();redoS=[];saved();renderAll()}else openPhoto(d.id);return}
+    if(d.kind==='newtxt'){if(!d.moved)askTxt(d.p0);return}
+    if(d.kind==='txmv'&&!d.moved&&view.tool==='texto'){const t=d.obj;renderAll();askName('Texto en el plano',String(t.s||'').split('\n').join(' / '),v=>{pushUndo();t.s=v;saved();renderAll()},TXSUG,'Escribe el texto. Para dos renglones pon / entre ellos.');return}
     if(d.kind==='newdim'){live=null;if(d.moved&&d.B&&mDimPts({a:d.A,b:d.B,m:view.dimMode}).L>.02){const R3=p=>p.map(v=>Math.round(v*1000)/1000),dm={id:uid(),piso:view.piso,a:R3(d.A),b:R3(d.B),m:view.dimMode||'al',off:0};(P.dims||(P.dims=[])).push(dm);sel={t:'dim',did:dm.id};undoS.push(d.snap);if(undoS.length>60)undoS.shift();redoS=[];saved();toast('Cota de '+f2(mDimPts(dm).L)+' m. Arrástrala para alejarla del muro.')}else toast('Arrastra el lápiz desde un punto hasta el otro');renderAll();return}
     if(d.kind==='newlin'){live=null;if(d.moved&&d.B&&len(sub(d.B,d.A))>.05){const l={id:uid(),piso:view.piso,pts:[d.A,d.B],closed:false,color:view.linCol||LCOLS[0],nota:''};linesOf(P).push(l);sel={t:'line',lnid:l.id};undoS.push(d.snap);redoS=[];saved()}else toast('Arrastra el lápiz de un punto a otro');renderAll();return}
     if(d.kind==='lpt'){const pt=d.B||d.A;if(!ldraft)ldraft={pts:[]};const L=ldraft.pts,poly=view.linMode==='poligono',tol=16/view.scale;
@@ -1660,7 +1668,7 @@ function tapAt(p,e,type){
   if(t==='sel'||type==='touch'&&t==='muro'){const dh=hitDim(p);if(dh){sel={t:'wall',sid:dh.sid,wid:dh.wid};renderAll();openQ(dh,e.clientX,e.clientY);return}
     if(t==='muro'){toast('Dibuja los muros con el lápiz, o activa "Dedo" en la barra');return}
     const h=hitPlan(p);sel=h||{t:'proj'};renderAll();return}
-  if(type==='touch'){/* dedo en herramientas de colocar: coloca */const d=toolDown(p,type);if(d){if(d.created){undoS.push(d.snap);redoS=[];saved()}renderAll()}}
+  if(type==='touch'){/* dedo en herramientas de colocar: coloca */const d=toolDown(p,type);if(d&&d.kind==='newtxt'){askTxt(p);return}if(d&&d.kind==='txmv'){renderAll();return}if(d){if(d.created){undoS.push(d.snap);redoS=[];saved()}renderAll()}}
 }
 cv.addEventListener('wheel',e=>{e.preventDefault();const wp=S2W(e.clientX,e.clientY);const f=Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015));view.scale=clamp(view.scale*f,4,800);const r=cv.getBoundingClientRect();view.cx=wp[0]-(e.clientX-r.left-r.width/2)/view.scale;view.cy=wp[1]+(e.clientY-r.top-r.height/2)/view.scale;draw2D()},{passive:false});
 cv.addEventListener('dblclick',e=>{if(view.tool==='muro'){endChain();renderAll()}});
@@ -1680,6 +1688,7 @@ function drawOverlay(tf){
     if(drag&&drag.kind==='newstair'&&drag.B){const G=stairGeo(stairFromDrag(drag));c.setLineDash([5,4]);c.strokeStyle=COL.accent;c.lineWidth=1.5;c.fillStyle=COL.accentwash;G.T.concat(G.LD).forEach(t=>{c.beginPath();t.poly.forEach((q,i)=>{const s2=tf(...q);i?c.lineTo(s2[0],s2[1]):c.moveTo(s2[0],s2[1])});c.closePath();c.fill();c.stroke()});c.setLineDash([])}
     if(sel.t==='op'){const s=curSpace(),w=curWall(),o=curOp();if(o){const g=geom(s),sg=g.segs[s.walls.indexOf(w)],A=add(sg.a,mul(sg.d,o.off)),B=add(sg.a,mul(sg.d,o.off+o.w)),N=mul(sg.n,sg.t);
       const q=[A,B,add(B,N),add(A,N)].map(p=>tf(...toW(s,p)));c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=COL.accentwash;c.fill();c.strokeStyle=COL.accent;c.lineWidth=2;c.stroke()}}
+    if(sel.t==='text'){const t=curTxt();if(t&&(t.piso||1)===view.piso){const q=txBox(t).map(p=>tf(...p));c.setLineDash([4,3]);c.strokeStyle=COL.accent;c.lineWidth=1.5;c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.stroke();c.setLineDash([])}}
     if(sel.t==='el'&&view.tool==='sel'){const e=curEl();if(e&&!(CAT[e.type]||{}).marker){const a=tf(e.x,e.y),b=tf(...elLocal(e,0,e.d/2+Math.max(.25,26/view.scale)));c.strokeStyle=COL.accent;c.lineWidth=1.5;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
     handles().forEach(h=>dot(h.p,h.k==='rot'||h.k==='rrot'?8:h.k==='re'?5:7,h.k==='rot'||h.k==='rrot'||h.k==='re'?COL.accent:COL.panel,COL.accent));
     const sgp=drag&&drag.kind==='muro'&&drag.prev?{A:drag.A,sg:drag.prev}:hover;
@@ -1784,6 +1793,7 @@ function chipDo(c,b){b=b||{dataset:{},getBoundingClientRect:()=>$('#chip').getBo
   else if(sel.t==='section'){const cc=curSection();if(c==='secflip')cc.dir=-(cc.dir||1);if(c==='del'){P.sections=P.sections.filter(x=>x!==cc);sel={t:'proj'};toast('Corte eliminado. ↶ para deshacer')}}
   else if(sel.t==='line'&&c==='del'){P.lines=(P.lines||[]).filter(x=>x.id!==sel.lnid);sel={t:'proj'}}
   else if(sel.t==='dim'&&c==='del'){P.dims=(P.dims||[]).filter(x=>x.id!==sel.did);sel={t:'proj'}}
+  else if(sel.t==='text'&&c==='del'){P.texts=(P.texts||[]).filter(x=>x.id!==sel.tid);sel={t:'proj'}}
   else if(sel.t==='zone'&&c==='del'){P.zones=P.zones.filter(x=>x.id!==sel.zid);sel={t:'proj'};toast('Espacio eliminado. ↶ para deshacer')}
   else if(sel.t==='space'&&c==='del'){const s=curSpace();P.spaces=P.spaces.filter(x=>x!==s);sel={t:'proj'};toast('Espacio eliminado. ↶ para deshacer')}
   saved();renderAll();
@@ -1814,7 +1824,7 @@ $('#qOk').onclick=applyQ;$('#qIn').addEventListener('keydown',e=>{if(e.key==='En
 /* ============ borrar, cuadro flotante de propiedades y menú rápido del lápiz ============ */
 /* ---- borrar ---- */
 function eraseKey(h){return h.t+':'+(h.lnid||h.oid||h.eid||h.wid||h.eid2||h.cid||h.lid||h.rid||h.zid||h.sid)}
-function eraseAt(d,p){const h=hitPlan(p,true);if(h&&['el','op','wall','stair','section','line','dim'].includes(h.t)){const k=eraseKey(h);if(!d.hits.has(k))d.hits.set(k,h)}}
+function eraseAt(d,p){const h=hitPlan(p,true);if(h&&['el','op','wall','stair','section','line','dim','text'].includes(h.t)){const k=eraseKey(h);if(!d.hits.has(k))d.hits.set(k,h)}}
 function eraseDown(p){const d={kind:'erase',p0:p,last:p,hits:new Map(),path:[p],moved:false,snap:snapshot()};eraseAt(d,p);return d}
 function eraseMove(d,q){const a=d.last,L=len(sub(q,a))*view.scale,n=Math.max(1,Math.ceil(L/5));for(let i=1;i<=n;i++)eraseAt(d,add(a,mul(sub(q,a),i/n)));d.last=q;d.path.push(q)}
 function eraseUp(d){let hs=[...d.hits.values()];
@@ -1831,6 +1841,7 @@ function eraseOutline(h){
   if(h.t==='section'){const c=(P.sections||[]).find(x=>x.id===h.cid);return c?[[c.a,c.b]]:[]}
   if(h.t==='line'){const l=(P.lines||[]).find(x=>x.id===h.lnid);return l?[l.pts]:[]}
   if(h.t==='dim'){const d=(P.dims||[]).find(x=>x.id===h.did);return d?[mDimLine(d)]:[]}
+  if(h.t==='text'){const t=(P.texts||[]).find(x=>x.id===h.tid);return t?[txBox(t)]:[]}
   return[]}
 function dropZoneWalls(ids){if(!P.zones)return;P.zones.forEach(z=>z.walls=(z.walls||[]).filter(id=>!ids.has(id)));P.zones=P.zones.filter(z=>z.walls.length>=2)}
 /* quitar muros sin mover los demás: el tramo se parte donde se quitó el muro (como en ArchiCAD) */
@@ -1854,13 +1865,14 @@ function deleteItems(hs){let n=0;const wb=new Map();
     else if(h.t==='section'){P.sections=(P.sections||[]).filter(x=>x.id!==h.cid);n++}
     else if(h.t==='line'){P.lines=(P.lines||[]).filter(x=>x.id!==h.lnid);n++}
     else if(h.t==='dim'){P.dims=(P.dims||[]).filter(x=>x.id!==h.did);n++}
+    else if(h.t==='text'){P.texts=(P.texts||[]).filter(x=>x.id!==h.tid);n++}
     else if(h.t==='slab'){P.slabs=(P.slabs||[]).filter(x=>x.id!==h.lid);n++}
     else if(h.t==='roof'){P.roofs=(P.roofs||[]).filter(x=>x.id!==h.rid);n++}
     else if(h.t==='zone'){P.zones=(P.zones||[]).filter(x=>x.id!==h.zid);n++}
     else if(h.t==='space'){const s=P.spaces.find(x=>x.id===h.sid);if(s){P.spaces=P.spaces.filter(x=>x!==s);dropZoneWalls(new Set(s.walls.map(w=>w.id)));n++}}}
   wb.forEach((ids,sid)=>{const s=P.spaces.find(x=>x.id===sid);if(s)removeWalls(s,ids)});
   return n}
-const PROPT=['wall','op','el','space','zone','slab','stair','roof','section','line','dim'];
+const PROPT=['wall','op','el','space','zone','slab','stair','roof','section','line','dim','text'];
 function deleteSel(){if(PROPT.includes(sel.t)){chipDo('del');snack('Eliminado')}}
 
 /* ---- cuadro flotante de propiedades (se escribe con el lápiz) ---- */
@@ -1905,6 +1917,7 @@ function propsModel(){let t='',info='';const F=[],A=[],f=(l,o,k,v,x)=>F.push(Obj
     else{f('Altura arranque','rf','hA',r.hA);f('Flecha (alto)','rf','rise',r.rise)}
     A.push(['del','Eliminar','dng'])}
   else if(sel.t==='line'&&curLine()){const l=curLine();t=l.closed?'Polígono':l.pts.length>2?'Polilínea':'Línea';f('Nota','ln','nota',l.nota||'',{full:1,text:1});var extra=`<div class="cap">Color</div>`+linColChips(l.color||LCOLS[0]);info='Solo de referencia: no es muro ni cuenta área.';A.push(['del','Eliminar','dng'])}
+  else if(sel.t==='text'&&curTxt()){const x=curTxt();t='Texto';f('Texto (/ = otro renglón)','tx','s',String(x.s||'').split('\n').join(' / '),{full:1,text:1});var extra=`<div class="cap">Tamaño</div>`+txSizeChips(x.size||'m')+`<div class="cap">Color</div>`+txColChips(x.color||'#1b2328')+`<div class="chips"><button class="${x.bold?'on':''}" data-pc="txbold">Negrilla</button><button data-pc="txrot" data-v="-15">↺ 15°</button><button data-pc="txrot" data-v="90">90°</button><button data-pc="txrot" data-v="15">↻ 15°</button></div>`;info='Arrástralo con el lápiz para moverlo. Para dos renglones escribe / entre ellos.';A.push(['del','Eliminar','dng'])}
   else if(sel.t==='dim'&&curDim()){const d=curDim(),g=mDimPts(d);t='Cota · '+f2(g.L)+' m';f('Texto (vacío = medida)','dm','txt',d.txt||'',{full:1,text:1});var extra=dimModeChips(d.m||'al','dmmode');info='Arrastra las puntas o la línea con el lápiz.';A.push(['del','Eliminar','dng'])}
   else if(sel.t==='section'&&curSection()){const c=curSection();t='Corte '+c.name+'-'+c.name;f('Profundidad','sec','depth',c.depth||15,{full:1});A.push(['secview','Ver corte'],['del','Eliminar','dng'])}
   else return null;
@@ -1940,8 +1953,8 @@ function sideIcon(k){const ar='<path d="M22 31V6M22 6l-4.5 5M22 6l4.5 5" stroke=
   return`<svg viewBox="0 0 44 34" aria-hidden="true"><rect x="12" y="5" width="10" height="26" fill="none" stroke="currentColor" stroke-dasharray="2 2"/><rect x="22" y="5" width="10" height="26" fill="none" stroke="currentColor" stroke-dasharray="2 2"/>${ar}</svg>`}
 /* hacia qué lado del trazo está el grueso del muro en un tramo */
 function effSide(s){if(s.side==='izq'||s.side==='der')return s.side;const g=geom(s),ref=s.ref||'int',right=ref==='ext'?!g.ccw:g.ccw;return right?'der':'izq'}
-const PALT={cota:null,puerta:'oppal',ventana:'oppal',cub:'roofpal',esc:'stairpal',losa:'slabpal',el:'elpal',vano:null,pat:null,foto:null,corte:null,sel:null,borrar:null,esp:null,lin:null},PALS=['oppal','roofpal','stairpal','slabpal','elpal','wallpal'];
-const TOOLOBJ={cota:'dim',puerta:'op',ventana:'op',vano:'op',cub:'roof',esc:'stair',losa:'slab',el:'el',pat:'el',corte:'section',foto:'-',borrar:'-',esp:'-',lin:'line'};
+const PALT={texto:null,cota:null,puerta:'oppal',ventana:'oppal',cub:'roofpal',esc:'stairpal',losa:'slabpal',el:'elpal',vano:null,pat:null,foto:null,corte:null,sel:null,borrar:null,esp:null,lin:null},PALS=['oppal','roofpal','stairpal','slabpal','elpal','wallpal'];
+const TOOLOBJ={texto:'text',cota:'dim',puerta:'op',ventana:'op',vano:'op',cub:'roof',esc:'stair',losa:'slab',el:'el',pat:'el',corte:'section',foto:'-',borrar:'-',esp:'-',lin:'line'};
 const dimModeChips=(cur,pc)=>`<div class="chips">${[['al','Alineada'],['h','Horizontal'],['v','Vertical']].map(([k,n])=>`<button class="${cur===k?'on':''}" data-pc="${pc}" data-v="${k}">${n}</button>`).join('')}</div>`;
 const dimSetChips=()=>`<div class="cap">Cotas automáticas ${view.dimOps?'':'(apagadas)'}</div><div class="chips dset"><button class="${view.dimOps?'on':''} dsall" data-pc="dall">${view.dimOps?'Visibles · toca para ocultar':'Ocultas · toca para ver'}</button>${DIMN.map(([k,n])=>`<button class="${view.dimSet[k]?'on':''}" data-pc="dset" data-v="${k}">${n}</button>`).join('')}</div>`;
 const roundChips=()=>{const st=view.wallStep||.1;return`<div class="cap">Redondear lo que dibujas a</div><div class="chips">${[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']].map(([v,n])=>`<button class="${Math.abs(st-v)<1e-6?'on':''}" data-pc="ws" data-v="${v}">${n}</button>`).join('')}</div>`};
@@ -1959,11 +1972,12 @@ function toolModel(t){if(!(t in PALT))return null;const id=PALT[t];let ch='';con
   if(t==='pat'){ch=view.patType||'Humedad';extra=`<div class="chips">${PATS.map(p=>`<button class="${(view.patType||'Humedad')===p?'on':''}" data-pc="patt" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>`}
   if(t==='foto')extra=`<div class="chips"><button data-pc="fcam">Tomar foto</button><button data-pc="ffront">Frontal · ancha</button><button data-pc="flib">Desde Fotos</button></div><div class="info">Para todo el cuarto: panorámica en la app Cámara (PANO) y luego Desde Fotos.</div>`;
   if(t==='lin')extra=`<div class="chips">${[['linea','Línea'],['poli','Polilínea'],['poligono','Polígono']].map(([k,n])=>`<button class="${(view.linMode||'linea')===k?'on':''}" data-pc="lmode" data-v="${k}">${n}</button>`).join('')}</div><div class="cap">Color</div>${linColChips(view.linCol||LCOLS[0])}${ldraft&&ldraft.pts.length?'<div class="chips"><button data-pc="lfin">Terminar</button><button data-pc="lcan">Cancelar</button></div>':''}`;
+  if(t==='texto')extra=`<div class="cap">Tamaño</div>`+txSizeChips(view.txSize||'m')+`<div class="cap">Color</div>`+txColChips(view.txCol||'#1b2328')+`<div class="chips"><button class="${view.txBold?'on':''}" data-pc="txbold">Negrilla</button></div>`;
   if(t==='cota')extra=`<div class="cap">Cómo mide</div>`+dimModeChips(view.dimMode||'al','dmode')+dimSetChips();
   if(t==='borrar')extra=`<div class="bigbtns"><button data-pc="undo" ${undoS.length?'':'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO.undo}</svg>Deshacer</button><button data-pc="redo" ${redoS.length?'':'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true">${ICO.redo}</svg>Rehacer</button></div>`;
-  const hint={cota:'Arrastra de un punto a otro. Cuadrito = se pegó a una esquina; rayita = a la cara del muro.',puerta:'Toca el muro donde va.',ventana:'Toca el muro donde va.',vano:'Toca el muro donde va el vano.',cub:'Dibuja la cubierta con el lápiz.',esc:'Arrastra desde el arranque hasta donde llega: la distancia que arrastras es el largo y los escalones se reparten solos.',losa:'Arrastra de esquina a esquina, o toca dentro de un espacio.',el:'Toca en el plano donde va.',pat:'Toca donde está el daño.',foto:'Toca en el plano el sitio donde tomas la foto, o usa los botones.',corte:'Dibuja la línea de corte con el lápiz.',sel:'Toca un elemento para moverlo o ver sus medidas.',borrar:'Toca lo que quieras borrar, o pasa el lápiz por encima de varios. Si te equivocas, Deshacer (o toca la pantalla con dos dedos).',esp:'Toca dentro de un cuarto encerrado por muros: se vuelve espacio, calcula el área y le pones el nombre. Si tocas un espacio que ya existe, le cambias el nombre.',lin:(view.linMode||'linea')==='linea'?'Arrastra de un punto a otro. Son solo de referencia: no son muros ni cuentan área.':(view.linMode==='poli'?'Toca cada punto; toca otra vez el último punto (o Terminar) para acabar.':'Toca cada esquina; toca la primera para cerrar el polígono.')}[t];
+  const hint={texto:'Toca en el plano donde va el texto.',cota:'Arrastra de un punto a otro. Cuadrito = se pegó a una esquina; rayita = a la cara del muro.',puerta:'Toca el muro donde va.',ventana:'Toca el muro donde va.',vano:'Toca el muro donde va el vano.',cub:'Dibuja la cubierta con el lápiz.',esc:'Arrastra desde el arranque hasta donde llega: la distancia que arrastras es el largo y los escalones se reparten solos.',losa:'Arrastra de esquina a esquina, o toca dentro de un espacio.',el:'Toca en el plano donde va.',pat:'Toca donde está el daño.',foto:'Toca en el plano el sitio donde tomas la foto, o usa los botones.',corte:'Dibuja la línea de corte con el lápiz.',sel:'Toca un elemento para moverlo o ver sus medidas.',borrar:'Toca lo que quieras borrar, o pasa el lápiz por encima de varios. Si te equivocas, Deshacer (o toca la pantalla con dos dedos).',esp:'Toca dentro de un cuarto encerrado por muros: se vuelve espacio, calcula el área y le pones el nombre. Si tocas un espacio que ya existe, le cambias el nombre.',lin:(view.linMode||'linea')==='linea'?'Arrastra de un punto a otro. Son solo de referencia: no son muros ni cuentan área.':(view.linMode==='poli'?'Toca cada punto; toca otra vez el último punto (o Terminar) para acabar.':'Toca cada esquina; toca la primera para cerrar el polígono.')}[t];
   F.forEach(x=>x.ph=pfv(x));
-  return{t:{cota:'Medir',puerta:'Puerta',ventana:'Ventana',vano:'Vano',cub:'Cubierta',esc:'Escalera',losa:'Losa',el:'Elemento',pat:'Daño',foto:'Foto',corte:'Corte',sel:'Mover',borrar:'Borrar',esp:'Espacio',lin:'Líneas'}[t]+(ch?' · '+ch:''),F,A:[],info:hint,extra:extra+(t==='borrar'||t==='foto'||t==='esp'?'':roundChips()),pal:id,tool:1,key:'tool:'+t+':'+ch+':'+(t==='borrar'?undoS.length+'/'+redoS.length:'')+(t==='lin'?(view.linMode||'')+(view.linCol||'')+(ldraft?ldraft.pts.length:0):'')+(t==='cota'?(view.dimMode||'')+JSON.stringify(view.dimSet)+view.dimOps:'')+':'+JSON.stringify(F.map(x=>x.v))+(view.wallStep||.1),wide:t==='el'||t==='puerta'||t==='ventana'}}
+  return{t:{texto:'Texto',cota:'Medir',puerta:'Puerta',ventana:'Ventana',vano:'Vano',cub:'Cubierta',esc:'Escalera',losa:'Losa',el:'Elemento',pat:'Daño',foto:'Foto',corte:'Corte',sel:'Mover',borrar:'Borrar',esp:'Espacio',lin:'Líneas'}[t]+(ch?' · '+ch:''),F,A:[],info:hint,extra:extra+(t==='borrar'||t==='foto'||t==='esp'||t==='texto'?'':roundChips()),pal:id,tool:1,key:'tool:'+t+':'+ch+':'+(t==='borrar'?undoS.length+'/'+redoS.length:'')+(t==='lin'?(view.linMode||'')+(view.linCol||'')+(ldraft?ldraft.pts.length:0):'')+(t==='texto'?(view.txSize||'')+(view.txCol||'')+(view.txBold?1:0):'')+(t==='cota'?(view.dimMode||'')+JSON.stringify(view.dimSet)+view.dimOps:'')+':'+JSON.stringify(F.map(x=>x.v))+(view.wallStep||.1),wide:t==='el'||t==='puerta'||t==='ventana'}}
 const AICO={wflip:'flip',ren:'nombre',foto:'foto',del:'borrar',dup:'dup',rot90:'rot','tool:puerta':'puerta','tool:ventana':'ventana'};
 function renderProps(){const box=$('#props');if(!box)return;
   const ok=(view.mode==='planta'||view.mode==='alzados'||view.mode==='cortes'||view.mode==='3d')&&!view.pick;
@@ -2015,6 +2029,9 @@ window.addEventListener('resize',()=>placeProps());
     if(c==='newtipo'){const o=curOp();if(o){pushUndo();const code=nextTipo(P,o.type);P.opTypes[code]={type:o.type,sub:o.sub||'',w:o.w,h:o.h,sill:o.sill};o.tipo=code;(view.tipoCur||(view.tipoCur={}))[o.type]=code;saved();renderAll(true);toast('Ahora es el tipo '+code)}return}
     if(c==='lcol'){const v=b.dataset.v;view.linCol=v;lsSet('lev.linCol',v);const l=sel.t==='line'&&curLine();if(l){pushUndo();l.color=v;saved();renderAll(true)}else renderProps();return}
     if(c==='lmode'){view.linMode=b.dataset.v;ldraft=null;renderProps();draw2D();return}
+    if(c==='txsz'||c==='txcol'||c==='txbold'||c==='txrot'){const x=sel.t==='text'&&curTxt();
+      if(x){pushUndo();if(c==='txsz')x.size=b.dataset.v;if(c==='txcol')x.color=b.dataset.v;if(c==='txbold')x.bold=x.bold?0:1;if(c==='txrot'){let a=((x.ang||0)+(+b.dataset.v))%360;if(a>180)a-=360;if(a<=-180)a+=360;x.ang=a}saved();renderAll(true);propsSig='';renderProps();return}
+      if(c==='txsz'){view.txSize=b.dataset.v;lsSet('lev.txSize',view.txSize)}if(c==='txcol'){view.txCol=b.dataset.v;lsSet('lev.txCol',view.txCol)}if(c==='txbold'){view.txBold=!view.txBold;lsSet('lev.txBold',view.txBold?'1':'')}renderProps();return}
     if(c==='dmode'){view.dimMode=b.dataset.v;lsSet('lev.dimMode',view.dimMode);renderProps();return}
     if(c==='dmmode'){const d=curDim();if(d){pushUndo();d.m=b.dataset.v;saved();renderAll(true)}return}
     if(c==='dset'){const k=b.dataset.v;view.dimSet[k]=view.dimSet[k]?0:1;if(!view.dimOps)setDimOps(true);lsSet('lev.dimSet',JSON.stringify(view.dimSet));propsSig='';renderProps();buildDL();draw2D();return}
@@ -2030,6 +2047,7 @@ window.addEventListener('resize',()=>placeProps());
     if(c.startsWith('tool:')){setTool(c.slice(5));return}
     chipDo(c,b)});
   box.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.o)return;
+    if(el.dataset.o==='tx'){const x=curTxt(),v=el.value.trim();if(x&&v){pushUndo();x.s=v.split(/\s*\/\s*/).filter(Boolean).join('\n');saved();renderAll(true)}propsSig='';renderProps();return}
     if(el.dataset.o==='tdef'){const k=el.dataset.k,v=num(el.value,NaN);if(isNaN(v)||v<=0){toast('Escribe un número');propsSig='';renderProps();return}view[k]=v;lsSet('lev.'+k,String(v));propsSig='';renderProps();return}
     if(el.dataset.o==='stL'){const st=curStair(),v=num(el.value,NaN);if(!st||isNaN(v)||v<=0){toast('Escribe el largo, por ejemplo 1.50');propsSig='';renderProps();return}pushUndo();st.huella=Math.round(v/Math.max(1,st.n)*1000)/1000;saved();renderAll(true);return}
     if(el.dataset.o==='stn'||el.dataset.o==='stch'){const st=curStair(),v=num(el.value,NaN);if(!st||isNaN(v)||v<=0){toast('Escribe un número');propsSig='';renderProps();return}
@@ -2272,11 +2290,26 @@ function linesDL(dl,piso,interactive){(P.lines||[]).filter(l=>(l.piso||1)===piso
   if(l.nota){const b=bboxPts(l.pts),p=l.closed?[(b.x0+b.x1)/2,(b.y0+b.y1)/2]:mul(add(l.pts[0],l.pts[1]),.5);txt(dl,p,l.nota,2.4,{st:'ink',ly:'LINEAS',bold:1,dy:1})}})}
 function hitLine(p){const tol=10/view.scale;const ls=(P.lines||[]).filter(l=>(l.piso||1)===view.piso);for(let k=ls.length-1;k>=0;k--){const l=ls[k],n=l.pts.length,m=l.closed?n:n-1;for(let i=0;i<m;i++){const a=l.pts[i],b=l.pts[(i+1)%n],d=sub(b,a),L=len(d)||1e-9,t=clamp(((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1])/(L*L),0,1);if(len(sub(p,add(a,mul(d,t))))<tol)return{t:'line',lnid:l.id}}}return null}
 
+/* ---- textos libres en el plano ---- */
+const TXSZ=[['s','Chico',2.2],['m','Mediano',3],['l','Grande',4.2],['xl','Título',6]];
+const txMM=t=>(TXSZ.find(x=>x[0]===(t.size||'m'))||TXSZ[1])[2];
+const curTxt=()=>(P.texts||[]).find(t=>t.id===sel.tid);
+const TXSUG=['Existente','A demoler','Nuevo','Humedad','Sin pañete','Enchape','Ver detalle','Acceso','Nivel +0.00','Proyección de cubierta','Lote vecino','Vía'];
+function textsDL(dl,piso,interactive){(P.texts||[]).filter(t=>(t.piso||1)===piso).forEach(t=>{const isSel=interactive&&sel.t==='text'&&sel.tid===t.id,mm=txMM(t);
+  String(t.s||'').split('\n').forEach((ln,i,arr)=>{const dy=-mm*.35-(i-(arr.length-1)/2)*mm*1.25;txt(dl,[t.x,t.y],ln,mm,{ang:rad(t.ang||0),st:isSel?'sel':'ink',sc:isSel?null:(t.color||null),aci:ACI[t.color]||7,ly:'TEXTOS',bold:t.bold?1:0,dy,halo:1})})})}
+/* caja del texto en metros (depende del zoom porque el texto se ve siempre del mismo tamaño) */
+function txBox(t){const mm=txMM(t),px=Math.max(11,mm*PXMM),lines=String(t.s||'').split('\n'),wpx=Math.max(...lines.map(l=>l.length))*px*.6+10,hpx=lines.length*px*1.25+8,w=wpx/view.scale,h=hpx/view.scale,a=rad(t.ang||0),X=[Math.cos(a),Math.sin(a)],Y=[-Math.sin(a),Math.cos(a)],c=[t.x,t.y];
+  return[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y])=>add(c,add(mul(X,x),mul(Y,y))))}
+function hitText(p){const ts=(P.texts||[]).filter(t=>(t.piso||1)===view.piso);for(let i=ts.length-1;i>=0;i--)if(inPoly(p,txBox(ts[i])))return{t:'text',tid:ts[i].id};return null}
+function askTxt(p){askName('Texto en el plano','',v=>{pushUndo();const t={id:uid(),piso:view.piso,x:r2(p[0]),y:r2(p[1]),s:v,size:view.txSize||'m',color:view.txCol||'#1b2328',ang:0,bold:view.txBold?1:0};(P.texts||(P.texts=[])).push(t);sel={t:'text',tid:t.id};saved();renderAll();toast('Texto puesto. Arrástralo para moverlo; tócalo para cambiarlo.')},TXSUG,'Escribe el texto. Para dos renglones pon / entre ellos.')}
+const txColChips=cur=>`<div class="chips">${LCOLS.map(c=>`<button class="${cur===c?'on':''}" data-pc="txcol" data-v="${c}" aria-label="Color" style="min-width:0"><span style="display:inline-block;width:16px;height:12px;border-radius:3px;background:${c};vertical-align:-2px"></span></button>`).join('')}</div>`;
+const txSizeChips=cur=>`<div class="chips">${TXSZ.map(([k,n])=>`<button class="${cur===k?'on':''}" data-pc="txsz" data-v="${k}">${n}</button>`).join('')}</div>`;
+
 /* ---- nombre en ventana emergente (se escribe con el lápiz) ---- */
 let npCb=null;
 const NOMBRES=['Sala','Comedor','Sala-comedor','Cocina','Baño','Alcoba','Alcoba principal','Estudio','Hall','Pasillo','Patio','Zona de ropas','Garaje','Depósito','Terraza','Balcón','Escalera','Oficina','Local'];
-function askName(title,cur,cb){npCb=cb;$('#npTitle').textContent=title;const i=$('#npIn');i.value=cur||'';$('#npSug').innerHTML=NOMBRES.map(n=>`<button data-nm="${esc(n)}">${esc(n)}</button>`).join('');$('#npop').hidden=false;i.focus();i.select()}
-function npClose(ok){const v=$('#npIn').value.trim();if(ok&&!v){toast('Escribe un nombre');$('#npIn').focus();return}$('#npop').hidden=true;const cb=npCb;npCb=null;view.espPrev=null;if(ok&&cb)cb(v);else draw2D()}
+function askName(title,cur,cb,sugs,ph){npCb=cb;$('#npTitle').textContent=title;const i=$('#npIn');i.placeholder=ph||'Escribe con el lápiz…';i.value=cur||'';$('#npSug').innerHTML=(sugs||NOMBRES).map(n=>`<button data-nm="${esc(n)}">${esc(n)}</button>`).join('');$('#npop').hidden=false;i.focus();i.select()}
+function npClose(ok){let v=$('#npIn').value.trim();if(ok&&$('#npTitle').textContent.startsWith('Texto'))v=v.split(/\s*\/\s*/).filter(Boolean).join('\n');if(ok&&!v){toast('Escribe un nombre');$('#npIn').focus();return}$('#npop').hidden=true;const cb=npCb;npCb=null;view.espPrev=null;if(ok&&cb)cb(v);else draw2D()}
 $('#npOk').onclick=()=>npClose(true);$('#npNo').onclick=()=>npClose(false);
 $('#npIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();npClose(true)}if(e.key==='Escape'){e.preventDefault();npClose(false)}});
 $('#npSug').addEventListener('click',e=>{const b=e.target.closest('[data-nm]');if(!b)return;const i=$('#npIn');i.value=b.dataset.nm;i.focus()});
@@ -2332,7 +2365,7 @@ function pushUndo(){undoS.push(JSON.stringify(P));if(undoS.length>60)undoS.shift
 function changed(){saved();renderAll()}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(P));P=JSON.parse(undoS.pop());fixSel();saved();renderAll()}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(P));P=JSON.parse(redoS.pop());fixSel();saved();renderAll()}
-function fixSel(){if(sel.t==='line'&&!curLine())sel={t:'proj'};if(sel.t==='dim'&&!curDim())sel={t:'proj'};if(sel.sid&&!curSpace())sel={t:'proj'};else if(sel.t==='wall'&&!curWall())sel={t:'space',sid:sel.sid};if(sel.t==='el'&&!curEl())sel={t:'proj'};if(sel.t==='op'&&!curOp())sel={t:'proj'};if(sel.t==='roof'&&!curRoof())sel={t:'proj'};if(sel.t==='zone'&&!curZone())sel={t:'proj'};if(sel.t==='slab'&&!curSlab())sel={t:'proj'};if(sel.t==='stair'&&!curStair())sel={t:'proj'};if(sel.t==='section'&&!curSection())sel={t:'proj'}}
+function fixSel(){if(sel.t==='line'&&!curLine())sel={t:'proj'};if(sel.t==='dim'&&!curDim())sel={t:'proj'};if(sel.t==='text'&&!curTxt())sel={t:'proj'};if(sel.sid&&!curSpace())sel={t:'proj'};else if(sel.t==='wall'&&!curWall())sel={t:'space',sid:sel.sid};if(sel.t==='el'&&!curEl())sel={t:'proj'};if(sel.t==='op'&&!curOp())sel={t:'proj'};if(sel.t==='roof'&&!curRoof())sel={t:'proj'};if(sel.t==='zone'&&!curZone())sel={t:'proj'};if(sel.t==='slab'&&!curSlab())sel={t:'proj'};if(sel.t==='stair'&&!curStair())sel={t:'proj'};if(sel.t==='section'&&!curSection())sel={t:'proj'}}
 
 /* ============ inspector ============ */
 const insp=$('#insp');
@@ -2348,6 +2381,7 @@ function renderInspector(){
   else if(sel.t==='slab'&&curSlab())insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Losa</span></div>`+inspSlab();
   else if(sel.t==='stair'&&curStair())insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Escalera</span></div>`+inspStair();
   else if(sel.t==='section'&&curSection()){const c=curSection();insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Corte</span></div><div><span class="eyebrow">Corte</span><h2>${esc(c.name)}-${esc(c.name)}</h2></div><div class="sec">${F('Nombre','sec','name',c.name,'text')}${F('Profundidad de vista (m)','sec','depth',c.depth||15)}<div class="row-btns"><button class="btn acc" data-a="secview">Ver corte</button></div></div><div class="sec">${delConfirm('delSection','Eliminar corte')}</div>`}
+  else if(sel.t==='text'&&curTxt()){insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Texto</span></div><div><span class="eyebrow">Texto en el plano</span><h2>${esc(String(curTxt().s).split('\n').join(' '))}</h2></div><p class="hint">Usa el cuadro flotante para cambiarlo, o arrástralo con el lápiz.</p>`}
   else if(sel.t==='line'&&curLine()){const l=curLine();insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Línea</span></div><div><span class="eyebrow">Línea de referencia</span><h2>${l.closed?'Polígono':l.pts.length>2?'Polilínea':'Línea'}</h2></div><p class="hint">Usa el cuadro flotante para cambiar el color, la nota o borrarla.</p>`}
   else if(sel.t==='dim'&&curDim()){const d=curDim(),g=mDimPts(d);insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Cota</span></div><div><span class="eyebrow">Cota medida a mano</span><h2>${f2(g.L)} m</h2></div><p class="hint">Arrastra sus puntas para cambiar lo que mide, o la línea para alejarla. Usa el cuadro flotante para cambiarla o borrarla.</p>`}
   else if(sel.t==='roof'&&curRoof())insp.innerHTML=`<div class="crumbs"><button data-a="goProj">${esc(P.name)}</button> / <span>Cubierta</span></div>`+inspRoof();
@@ -2442,7 +2476,7 @@ function inspEl(){
   <p class="hint">Arrástralo con el lápiz. El círculo de arriba lo gira y el cuadrito de la esquina cambia su tamaño.</p>
   </div><div class="sec">${delConfirm('delEl','Eliminar elemento')}</div>`;
 }
-function resolveObj(o){if(o==='proj')return P;if(o==='dm')return curDim();if(o==='ln')return curLine();if(o==='space')return curSpace();if(o==='rf')return curRoof();if(o==='sl')return curSlab();if(o==='st')return curStair();if(o==='sec')return curSection();if(o.startsWith('lvl:'))return(P.levels||[]).find(l=>l.n===+o.slice(4));if(o.startsWith('redge:')){const r=curRoof();return r&&r.edges[+o.slice(6)]}if(o==='zone')return curZone();if(o==='wall')return curWall();if(o==='el')return curEl();if(o.startsWith('op:')){const w=curWall();return w&&w.openings.find(x=>x.id===o.slice(3))}return null}
+function resolveObj(o){if(o==='proj')return P;if(o==='dm')return curDim();if(o==='tx')return curTxt();if(o==='ln')return curLine();if(o==='space')return curSpace();if(o==='rf')return curRoof();if(o==='sl')return curSlab();if(o==='st')return curStair();if(o==='sec')return curSection();if(o.startsWith('lvl:'))return(P.levels||[]).find(l=>l.n===+o.slice(4));if(o.startsWith('redge:')){const r=curRoof();return r&&r.edges[+o.slice(6)]}if(o==='zone')return curZone();if(o==='wall')return curWall();if(o==='el')return curEl();if(o.startsWith('op:')){const w=curWall();return w&&w.openings.find(x=>x.id===o.slice(3))}return null}
 insp.addEventListener('change',e=>fieldChange(e.target));
 function fieldChange(el){
   if(el.id==='tAuto'){trace.auto=el.value;return}if(el.id==='mUnit'){trace.unit=el.value;return}
@@ -2530,7 +2564,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 $('#tFit').onclick=()=>{if(view.mode==='3d')build3D(true);else fitView()};
 function setDimOps(v){view.dimOps=v;lsSet('lev.dimOps',v?'1':'0');$('#tDims').classList.toggle('on',v);$('#tDims').setAttribute('aria-pressed',v);buildDL();draw2D()}
 $('#tDims').onclick=()=>{setDimOps(!view.dimOps);toast(view.dimOps?'Cotas automáticas visibles. Con Medir eliges cuáles.':'Cotas automáticas ocultas (las que mediste a mano siguen)')};
-view.dimMode=lsGet('lev.dimMode')||'al';if(lsGet('lev.dimOps')==='0')setTimeout(()=>setDimOps(false),0);
+view.dimMode=lsGet('lev.dimMode')||'al';view.txSize=lsGet('lev.txSize')||'m';view.txCol=lsGet('lev.txCol')||'#1b2328';view.txBold=lsGet('lev.txBold')==='1';if(lsGet('lev.dimOps')==='0')setTimeout(()=>setDimOps(false),0);
 $('#tRoof').onclick=()=>{view.roofs=!view.roofs;$('#tRoof').classList.toggle('on',view.roofs);$('#tRoof').setAttribute('aria-pressed',view.roofs);if(view.mode==='3d')build3D(false);else{buildDL();draw2D()}};
 $('#tPiso').onchange=e=>{if(e.target.value==='new'){pushUndo();view.piso=addLevel();saved();toast(levelOf(view.piso).name+' agregado. El piso de abajo se ve de fondo.')}else view.piso=+e.target.value;sel={t:'proj'};renderAll();fitView()};
 $('#tView').onchange=e=>{view.secView=e.target.value;fitView()};
@@ -2851,7 +2885,7 @@ function pdfDL(doc,dl,bb,X,Y,Wd,Hd,k){
   const style=it=>{const c=it.sc?hexRGB(it.sc):PCOL[it.st]||PCOL.ink;doc.setDrawColor(...c);doc.setLineWidth(PLW[it.st]||.25);if(['dash','roof','secd','slab','demo'].includes(it.st))doc.setLineDashPattern([1.2,.8],0);else doc.setLineDashPattern([],0);if(it.fill&&(it.fc||PFILL[it.fill]))doc.setFillColor(...(it.fc?hexRGB(it.fc):PFILL[it.fill]))};
   const polyl=(pts,closed,st)=>{const p=pts.map(q=>[px(q[0]),py(q[1])]);const d=[];for(let i=1;i<p.length;i++)d.push([p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]]);if(d.length)doc.lines(d,p[0][0],p[0][1],[1,1],st,closed)};
   for(const it of dl){if(it.st==='ghost'||(it.ly==='X'))continue;
-    if(it.k==='text'){if(!it.s)continue;const c=PCOL[it.st]||PCOL.ink;doc.setTextColor(...c);doc.setFont('helvetica',it.bold?'bold':'normal');doc.setFontSize(it.mm*2.835);const a=it.ang||0,dir=[Math.cos(a),-Math.sin(a)],up=[-Math.sin(a),-Math.cos(a)];const w=doc.getTextWidth(it.s);let x=px(it.p[0])+up[0]*(it.dy||0),y=py(it.p[1])+up[1]*(it.dy||0);if(it.al!=='l'){x-=dir[0]*w/2;y-=dir[1]*w/2}doc.text(it.s,x,y,{angle:deg(a)});continue}
+    if(it.k==='text'){if(!it.s)continue;const c=it.sc&&/^#[0-9a-f]{6}$/i.test(it.sc)?[1,3,5].map(i=>parseInt(it.sc.slice(i,i+2),16)):(PCOL[it.st]||PCOL.ink);doc.setTextColor(...c);doc.setFont('helvetica',it.bold?'bold':'normal');doc.setFontSize(it.mm*2.835);const a=it.ang||0,dir=[Math.cos(a),-Math.sin(a)],up=[-Math.sin(a),-Math.cos(a)];const w=doc.getTextWidth(it.s);let x=px(it.p[0])+up[0]*(it.dy||0),y=py(it.p[1])+up[1]*(it.dy||0);if(it.al!=='l'){x-=dir[0]*w/2;y-=dir[1]*w/2}doc.text(it.s,x,y,{angle:deg(a)});continue}
     if(it.fill==='room'||it.fill==='selfill'){continue}
     style(it);const st=it.fill&&PFILL[it.fill]?(it.st?'FD':'F'):'S';
     if(it.k==='poly')polyl(it.pts,!!it.closed,st);
