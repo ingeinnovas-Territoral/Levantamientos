@@ -222,18 +222,12 @@ Con el iPad conectado:
   - **Doble toque** sobre un punto: la vista se acerca a ese punto (en Recorrer, caminas hasta allá).
   - **Sensibilidad:** la barra de arriba hace que el lápiz gire y acerque más despacio o más rápido.
   - **Ver todo** vuelve a mostrar el proyecto completo.
-- **Tocar en 3D (como en SketchUp):** toca con el lápiz un muro, el piso de un cuarto, una puerta o ventana, una losa o un elemento y sale una paleta junto al dedo:
-  - **Medir:** activa la cinta métrica.
-  - **Textura:** pinta la cara que tocaste con ladrillo, bloque, concreto, pañete pintado (con color), enchape (con color), piedra o madera. Eliges si pintas **esta cara**, **las dos caras** o **todo el cuarto** (por dentro o por fuera). En el piso: cerámica, madera, concreto, piedra… **Original** lo deja como estaba.
-  - **Ventana, Puerta o Vano:** la pone en el muro, centrada donde tocaste, con el tipo que estés usando (V1, P1…). Luego ajustas medidas y posición en el cuadro.
-  - **Estado:** existente, nuevo o a demoler.
-  - **Editar:** abre el cuadro con todos sus datos. **Borrar** lo quita (con Deshacer).
-- **Texturas realistas:** ladrillo, bloque, concreto, pañete pintado, enchape, porcelanato, tableta de gres, piedra y madera, con relieve y brillo. Están hechas para la app y funcionan sin internet. En la paleta de Textura, además del color:
-  - **Formato (cm)** para enchape, porcelanato y gres: 20×20, 30×30, 60×60, 30×60, 60×120…
-  - **Tamaño** para los demás: 50 %, 75 %, real, 150 %, 200 %.
-  - **Girar 90°** cambia la dirección (por ejemplo, la madera o un enchape de 30×60).
-- **Sombras:** el botón **Sombras** prende o apaga el sol con sombras (si el iPad se pone lento, apágalo).
-- **📷 Foto del modelo:** toma una foto en alta resolución de lo que estás viendo en el 3D. Se guarda en **Fotos** del proyecto y se abre en el editor, donde puedes ponerle medidas y notas y usar **Guardar imagen** para pasarla al iPad o compartirla.
+- **Tocar en 3D (como en SketchUp):** toca con el lápiz un muro, un piso, una puerta o ventana, una losa, una cubierta o un elemento y abajo sale una **barra de iconos**:
+  - 📏 **Medir** (cinta métrica) · 🎨 **Textura** · ▦ **Ventana**, 🚪 **Puerta**, ⬚ **Vano** (la pone donde tocaste) · ◐ **Estado** · ✎ **Editar** · 🗑 **Borrar**.
+  - Al tocar **Textura** salen encima las muestras de material como cuadritos. Si es un muro, los tres primeros iconos dicen si pintas **esta cara**, **las dos caras** o **todo el cuarto**. Más arriba salen los colores, el formato (cm) o el tamaño, y el botón de **girar 90°**. Arriba a la izquierda de la barra dice qué tocaste y qué material tiene.
+  - En **puertas y ventanas**, el icono de **Acabado** cambia marco y hoja: madera, aluminio, negro, blanco o pintado (con color), y el vidrio: claro, bronce, reflectivo o esmerilado. Se aplica a todas las del mismo tipo (por ejemplo, todas las V1), y las nuevas de ese tipo salen igual.
+  - En **cubiertas**: teja de barro, fibrocemento, zinc, termoacústica (con color) o concreto.
+- **Remates:** la cara de arriba del muro, los bordes de puertas y ventanas y las esquinas salen en un color neutro, para que las texturas de dos muros no se crucen ni parpadeen al girar.
 - **Medir en 3D (cinta métrica):** botón **📏 Medir** arriba, o desde la paleta. Toca un punto y luego otro: se pega a esquinas y aristas. Muestra la distancia y te dice cuánto es en planta y cuánto en altura. Las medidas quedan guardadas en el proyecto; **↶ Última** quita la última y **Borrar medidas** las quita todas. Toca **Midiendo · Listo** para terminar.
 - Si la cubierta estorba para tocar los muros, apágala con **Cubiertas**.
 
