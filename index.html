@@ -354,7 +354,7 @@ main.nopanel aside{display:none}
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=32;
+const APPVER=33;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -617,12 +617,18 @@ function chainDL(dl,p0,d,us,off,o={}){const v=[...new Set(us.map(x=>Math.round(x
 function polyDims(dl,pts,closed,gap,o={}){const n=pts.length;if(n<2)return;let c=[0,0];pts.forEach(p=>c=add(c,p));c=mul(c,1/n);const m=closed?n:n-1;
   for(let i=0;i<m;i++){const a=pts[i],b=pts[(i+1)%n],L=len(sub(b,a));if(L<.05)continue;const u=unit(sub(b,a));let nn=[u[1],-u[0]];if(closed){const mid=mul(add(a,b),.5);if((mid[0]-c[0])*nn[0]+(mid[1]-c[1])*nn[1]<0)nn=mul(nn,-1)}dimDL(dl,a,b,mul(nn,gap),f2(L),o)}}
 /* ¿hay otro cuarto pegado por la cara exterior de este muro? */
-function nbOut(s,sg){const m=toW(s,add(mul(add(sg.a,sg.b),.5),mul(sg.n,sg.t+.35)));
-  for(const z of P.spaces){if(z===s||z.piso!==s.piso)continue;const g=geom(z);if(g.closed&&inPoly(toL(z,m),g.P))return true}
-  return(P.zones||[]).some(z=>(z.piso||1)===s.piso&&inPoly(m,zoneGeom(z).pts))}
+/* lista de cuartos del piso (en coordenadas del plano, con su caja) — se arma una vez por dibujo */
+let NBL=null;
+function nbList(piso){const L=[],bb=pts=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;pts.forEach(p=>{x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])});return[x0,y0,x1,y1]};
+  P.spaces.forEach(z=>{if(z.piso!==piso)return;const g=geom(z);if(!g.closed)return;const pts=g.P.map(p=>toW(z,p));L.push({id:z.id,pts,b:bb(pts)})});
+  (P.zones||[]).forEach(z=>{if((z.piso||1)!==piso)return;const pts=zoneGeom(z).pts;if(pts&&pts.length>2)L.push({id:'z'+z.id,pts,b:bb(pts)})});return L}
+function nbOut(s,sg){const m=toW(s,add(mul(add(sg.a,sg.b),.5),mul(sg.n,sg.t+.35))),L=NBL||nbList(s.piso);
+  for(const z of L){if(z.id===s.id||m[0]<z.b[0]||m[0]>z.b[2]||m[1]<z.b[1]||m[1]>z.b[3])continue;if(inPoly(m,z.pts))return true}return false}
 /* cotas generales del piso: contorno exterior de todos los muros, abajo y a la izquierda */
 const GDC=new Map();
-function genDimsGeo(piso){const PC=window.polygonClipping;if(!PC)return null;const key=floorSig(piso)+P.spaces.filter(s=>s.piso===piso).map(s=>s.side||'').join('');if(GDC.has(key))return GDC.get(key);if(GDC.size>40)GDC.clear();
+const GDL={};
+function genDimsGeo(piso){if(drag&&drag.moved&&GDL[piso]!==undefined)return GDL[piso];const r=genDimsGeo0(piso);GDL[piso]=r;return r}
+function genDimsGeo0(piso){const PC=window.polygonClipping;if(!PC)return null;const key=floorSig(piso)+P.spaces.filter(s=>s.piso===piso).map(s=>s.side||'').join('');if(GDC.has(key))return GDC.get(key);if(GDC.size>40)GDC.clear();
   const Q=[];P.spaces.filter(s=>s.piso===piso).forEach(s=>geom(s).segs.forEach(sg=>Q.push([sg.a,sg.b,sg.ob,sg.oa].map(p=>toW(s,p)))));cornerFills(piso).forEach(c=>Q.push(c.pts));
   let res=null;if(Q.length){try{const u=PC.union(...Q.map(q=>[[...q,q[0]]]));const E=[],V=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
     u.forEach(poly=>{const r=poly[0].slice(0,-1);r.forEach((p,i)=>{V.push(p);E.push([p,r[(i+1)%r.length]]);x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])})});
@@ -668,7 +674,7 @@ function planDL(piso,opt={}){
   if(opt.roofPlan){const dl=[];wallsOutlineDL(dl,piso);roofsDL(dl,piso,opt);return dl}
   const dl=[],codes=opCodes(),pn=patNums(),interactive=!opt.print;
   const S=P.spaces.filter(s=>s.piso===piso);if(interactive){view.dimHits=[];lowerGhostDL(dl,piso)}dl._dk=new Set();
-  const dk=k=>opt.print?!!view.dimSet[k]:(view.dimOps&&!!view.dimSet[k]);
+  const dk=k=>opt.print?!!view.dimSet[k]:(view.dimOps&&!!view.dimSet[k]);NBL=dk('vanos')?nbList(piso):null;
   S.forEach(s=>{const g=geom(s),T=p=>toW(s,p),R=v=>rotV(s,v);
     const sSel=interactive&&(sel.sid===s.id);
     if(g.closed)dl.push({k:'poly',pts:g.P.map(T),closed:1,fill:sSel&&sel.t==='space'?'selfill':'room',st:null,ly:'ESPACIOS'});
@@ -705,7 +711,7 @@ function planDL(piso,opt={}){
   if(interactive&&sel.t==='slab'){const sl=curSlab();if(sl&&(sl.piso||1)===piso)polyDims(dl,sl.pts,true,.35,{mm:1.9})}
   (P.dims||[]).filter(d=>(d.piso||1)===piso).forEach(d=>mDimDL(dl,d,interactive&&sel.t==='dim'&&sel.did===d.id));
   /* las cotas se dibujan encima de todo para que siempre se lean */
-  const top=[],rest=[];dl.forEach(it=>(it.ly==='COTAS'||it.st==='live'?top:rest).push(it));return rest.concat(top);
+  const top=[],rest=[];dl.forEach(it=>(it.ly==='COTAS'||it.st==='live'?top:rest).push(it));NBL=null;return rest.concat(top);
 }
 function opPlan(dl,sg,o,T,code,wSel){
   const s0=clamp(o.off,0,sg.L),s1=clamp(o.off+o.w,0,sg.L);if(s1-s0<.01)return;
