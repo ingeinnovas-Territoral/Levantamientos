@@ -365,7 +365,7 @@ main.nopanel aside{display:none}
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=34;
+const APPVER=35;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -2682,7 +2682,7 @@ $('#t3bar').addEventListener('click',e=>{const b=e.target.closest('[data-t3]');i
 $('#t3sens').addEventListener('input',e=>{view.s3=+e.target.value;lsSet('lev.s3',String(view.s3))});
 view.s3=+(lsGet('lev.s3')||.6)||.6;view.tex3=lsGet('lev.tex3')!=='0';
 function req3(){if(T3.need)return;T3.need=true;requestAnimationFrame(()=>{T3.need=false;render3()})}
-function render3(){if(!T3.r||$('#cv3').hidden)return;const c=$('#cv3'),r=c.getBoundingClientRect();T3.r.setPixelRatio(window.devicePixelRatio||1);T3.r.setSize(r.width,r.height,false);T3.cam.aspect=r.width/Math.max(r.height,1);T3.cam.updateProjectionMatrix();
+function render3(){if(!T3.r||$('#cv3').hidden)return;const c=$('#cv3'),r=c.getBoundingClientRect();T3.r.setPixelRatio(window.devicePixelRatio||1);T3.r.setSize(r.width,r.height,false);T3.cam.aspect=r.width/Math.max(r.height,1);T3.cam.near=T3.mode==='walk'?.05:Math.min(1,Math.max(.05,T3.rad*.02));T3.cam.far=Math.max(200,T3.rad*12);T3.cam.updateProjectionMatrix();
   const t=T3.tgt;if(T3.mode==='walk'){const W=T3.walk;T3.cam.position.set(W.pos[0],W.pos[1],W.pos[2]);T3.cam.lookAt(W.pos[0]-Math.sin(W.yaw)*Math.cos(W.pitch),W.pos[1]+Math.sin(W.pitch),W.pos[2]-Math.cos(W.yaw)*Math.cos(W.pitch))}else{T3.cam.position.set(t[0]+T3.rad*Math.sin(T3.ph)*Math.sin(T3.th),t[1]+T3.rad*Math.cos(T3.ph),t[2]+T3.rad*Math.sin(T3.ph)*Math.cos(T3.th));T3.cam.lookAt(t[0],t[1],t[2])}
   T3.scene.background=new THREE.Color(COL.paper);T3.r.render(T3.scene,T3.cam)}
 /* texturas hechas dentro de la app (funcionan sin internet) */
@@ -2698,7 +2698,7 @@ function texCanvas(kind){if(TEXC[kind])return TEXC[kind];const c=document.create
   return TEXC[kind]=c}
 const TEXT={};
 const TREP={brick:[1,2],block:[1.25,2.5],tile:[1/1.2,1/1.2],stone:[.5,.5],wood:[.5,.5],plaster:[.5,.5],concrete:[.5,.5]};
-function texMat(kind,tint,o={}){if(!TEXT[kind]){const t=new THREE.CanvasTexture(texCanvas(kind));t.wrapS=t.wrapT=THREE.RepeatWrapping;const rp=TREP[kind]||[.5,.5];t.repeat.set(rp[0],rp[1]);TEXT[kind]=t}
+function texMat(kind,tint,o={}){if(!TEXT[kind]){const t=new THREE.CanvasTexture(texCanvas(kind));t.wrapS=t.wrapT=THREE.RepeatWrapping;const rp=TREP[kind]||[.5,.5];t.repeat.set(rp[0],rp[1]);try{t.anisotropy=Math.min(8,T3.r.capabilities.getMaxAnisotropy())}catch(e){}TEXT[kind]=t}
   return new THREE.MeshLambertMaterial(Object.assign({map:TEXT[kind],color:tint,side:THREE.DoubleSide},o))}
 /* ---- materiales que se pintan en el 3D (como el balde de SketchUp) ---- */
 const MAT3=[['ladrillo','Ladrillo','brick','#b86a4b'],['bloque','Bloque','block','#b5b8b6'],['concreto','Concreto','concrete','#b0b4b1'],['panete','Pañete pintado','plaster','#f3f1ea',1],['enchape','Enchape','tile','#f6f6f3',1],['piedra','Piedra','stone','#9b9187'],['madera','Madera','wood','#9c6b3f']];
@@ -2708,6 +2708,10 @@ function matSpec(sp,reno,TX,isSel){const m=MAT3.find(x=>x[0]===sp.k)||MAT3[0],co
   const tint=new THREE.Color(col);if(reno==='nuevo')tint.multiply(new THREE.Color(0xb7ecc4));if(reno==='demoler')tint.multiply(new THREE.Color(0xf4b0a8));
   const o={side:THREE.DoubleSide};if(reno==='demoler'){o.transparent=true;o.opacity=.6}if(isSel)o.emissive=new THREE.Color(0x5a3500);
   return MATC[key]=TX?texMat(m[2],tint,o):new THREE.MeshLambertMaterial(Object.assign({color:tint},o))}
+const offM=(mat,lv=-1)=>{if(!lv)return mat;const k='__off'+lv+mat.uuid;if(MATC[k])return MATC[k];const c=mat.clone();c.polygonOffset=true;c.polygonOffsetFactor=lv;c.polygonOffsetUnits=lv*4;return MATC[k]=c};
+/* prioridad de una cara de muro: la que mira hacia su propio cuarto va adelante; la que mira hacia el cuarto de otro va atrás (así no se mezclan pixeles) */
+function facePri(s,g,sg,f,L3){const mid=mul(add(sg.a,sg.b),.5),nn=f==='i'?mul(sg.n,-1):sg.n,base=f==='i'?mid:add(mid,mul(sg.n,sg.t)),q=add(base,mul(nn,.05));
+  if(g.closed&&inPoly(q,g.P))return -1;const qw=toW(s,q);for(const z of L3){if(z.id===s.id||qw[0]<z.b[0]||qw[0]>z.b[2]||qw[1]<z.b[1]||qw[1]>z.b[3])continue;if(inPoly(qw,z.pts))return 1}return 0}
 const selEm=(mat)=>{const k='__sel'+mat.uuid;if(MATC[k])return MATC[k];const c=mat.clone();c.emissive=new THREE.Color(0x5a3500);return MATC[k]=c};
 /* separa las dos caras grandes del muro (para pintar cada una distinta) */
 function splitWallFaces(geo){const g0=geo.groups.find(x=>x.materialIndex===0);if(!g0)return null;const pa=geo.attributes.position,half=g0.count/2;if(half%3)return null;
@@ -2827,6 +2831,7 @@ function build3D(refit){
   const TX=view.tex3!==false,mWallT=TX?texMat('brick',0xffffff):M(0xe9e6df),mWallN=TX?texMat('brick',0xa9e3b8):M(0xb9e6c4),mWallD=TX?texMat('brick',0xf0a59c,{transparent:true,opacity:.6}):M(0xf2b8b0,{transparent:true,opacity:.6}),mWall=M(0xe9e6df),mWallSel=M(hexCol(COL.accent,'#d98200')),mFloor=TX?texMat('concrete',0xd8dcd8):M(0xbfc4bd),mRoof=M(0xa0522d,{transparent:true,opacity:.55}),mEl=M(0x8fa3ad),mCol=M(0x6b7378),mPat=M(0xc0392b);
   const edges=(geo,parent,m,col)=>{const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),new THREE.LineBasicMaterial({color:col||0x3a4348}));if(m)e.applyMatrix4(m);parent.add(e)};
   const box=new THREE.Box3();
+  const L3m={};[...new Set(P.spaces.map(z=>z.piso))].forEach(pi=>L3m[pi]=nbList(pi));
   P.spaces.forEach(s=>{const g=geom(s),sg_=new THREE.Group();sg_.position.set(s.x,LZ(s.piso)+(s.npt||0),-s.y);sg_.rotation.y=rad(s.rot||0);G.add(sg_);
     g.segs.forEach(sg=>{const w=sg.w,L=sg.L,hI=wh(w,s,'i'),hF=wh(w,s,'f'),mh=Math.max(hI,hF);if(L<.01)return;
       const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(L,0);sh.lineTo(L,hF);sh.lineTo(0,hI);sh.closePath();
@@ -2836,12 +2841,14 @@ function build3D(refit){
       const pos=new THREE.Vector3(sg.a[0],0,-sg.a[1]);if(Z.dot(N)<0)pos.add(N.clone().multiplyScalar(sg.t));
       const m=new THREE.Matrix4().makeBasis(X,Y,Z).setPosition(pos);geo.applyMatrix4(m);
       const rn=w.reno||'exist',isS=sel.t==='wall'&&sel.wid===w.id,base=rn==='nuevo'?mWallN:rn==='demoler'?mWallD:mWallT,fm_=f=>{const sp=w.mt&&w.mt[f];const mm=sp?matSpec(sp,rn,TX,isS):base;return isS&&!sp?selEm(mm):mm};
-      const zIsE=Z.dot(N)<0,sp2=splitWallFaces(geo),wm=new THREE.Mesh(geo,sp2?[fm_(zIsE?'e':'i'),isS?selEm(base):base,fm_(zIsE?'i':'e')]:(isS?mWallSel:base));wm.userData.pick={t:'wall',sid:s.id,wid:w.id};wm.userData.faces={0:zIsE?'e':'i',2:zIsE?'i':'e'};sg_.add(wm);edges(geo,sg_,null,rn==='nuevo'?0x1f8a46:rn==='demoler'?0xc0392b:0x6d767a);
+      /* la cara interior va un pelo adelante: si dos cuartos comparten muro, adentro siempre se ve la del cuarto (sin pixeles mezclados) */
+      const fI=offM(fm_('i'),facePri(s,g,sg,'i',L3m[s.piso]||[])),fE=offM(fm_('e'),facePri(s,g,sg,'e',L3m[s.piso]||[])),side=(w.mt&&(w.mt.i||w.mt.e))?matSpec(w.mt.i||w.mt.e,rn,TX,isS):(isS?selEm(base):base);
+      const sp2=splitWallFaces(geo);let zIsE=false;if(sp2){const g0=geo.groups.find(q=>q.materialIndex===0),pa=geo.attributes.position,vx=pa.getX(g0.start),vy=-pa.getZ(g0.start);zIsE=Math.abs((vx-sg.a[0])*sg.n[0]+(vy-sg.a[1])*sg.n[1])>sg.t/2}const wm=new THREE.Mesh(geo,sp2?[zIsE?fE:fI,side,zIsE?fI:fE]:(isS?mWallSel:base));wm.userData.pick={t:'wall',sid:s.id,wid:w.id};wm.userData.faces={0:zIsE?'e':'i',2:zIsE?'i':'e'};sg_.add(wm);edges(geo,sg_,null,rn==='nuevo'?0x1f8a46:rn==='demoler'?0xc0392b:0x6d767a);
       w.openings.forEach(o=>op3D(sg_,m,sg,o,hI,hF,s));
     });
     g.joints.forEach(j=>{const p=j.p,a=add(p,mul(j.prev.n,j.prev.t)),b=add(p,mul(j.cur.n,j.cur.t)),m=j.m;if(len(sub(a,b))<.001)return;
       const h=Math.min(wh(j.prev.w,s,'f'),wh(j.cur.w,s,'i'));const sh=new THREE.Shape([p,a,m,b].map(q=>new THREE.Vector2(q[0],q[1])));const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);const jr=j.prev.w.reno||'exist',jsp=j.prev.w.mt&&j.prev.w.mt.e;sg_.add(new THREE.Mesh(geo,jsp?matSpec(jsp,jr,TX,false):jr==='nuevo'?mWallN:jr==='demoler'?mWallD:mWallT))});
-    if(g.closed){const sh=new THREE.Shape(g.P.map(q=>new THREE.Vector2(q[0],q[1])));const geo=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,-.06,0);const fm=new THREE.Mesh(geo,s.mtF?matSpec(s.mtF,'',TX,false):mFloor);fm.userData.pick={t:'space',sid:s.id};sg_.add(fm)}
+    if(g.closed){const sh=new THREE.Shape(g.P.map(q=>new THREE.Vector2(q[0],q[1])));const geo=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,-.06,0);const fm=new THREE.Mesh(geo,offM(s.mtF?matSpec(s.mtF,'',TX,false):mFloor));fm.userData.pick={t:'space',sid:s.id};sg_.add(fm)}
   });
   cornerFills(view.piso).length;P.spaces.map(s=>s.piso).filter((v,i,a)=>a.indexOf(v)===i).forEach(pi=>cornerFills(pi).forEach(cf=>{const sA=cf.A.s,h=Math.min(wh(cf.A.w,sA,'i'),wh(cf.A.w,sA,'f'));const sh=new THREE.Shape(cf.pts.map(q=>new THREE.Vector2(q[0],q[1])));const geo=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,LZ(sA.piso)+(sA.npt||0),0);const rn=cf.A.w.reno||'exist',csp=cf.A.w.mt&&cf.A.w.mt.e;G.add(new THREE.Mesh(geo,csp?matSpec(csp,rn,TX,false):rn==='nuevo'?mWallN:rn==='demoler'?mWallD:mWallT))}));
   if(view.roofs)(P.roofs||[]).forEach(r=>{const pos=[];const zo=LZ(r.piso);roofTris(r).forEach(t=>t.forEach(q=>pos.push(q[0],q[2]+zo,-q[1])));if(!pos.length)return;
