@@ -222,7 +222,14 @@ Con el iPad conectado:
   - **Doble toque** sobre un punto: la vista se acerca a ese punto (en Recorrer, caminas hasta allá).
   - **Sensibilidad:** la barra de arriba hace que el lápiz gire y acerque más despacio o más rápido.
   - **Ver todo** vuelve a mostrar el proyecto completo.
-- **Seleccionar en 3D:** toca un muro, puerta, ventana, losa, escalera o elemento y sale su cuadro con qué es y sus medidas. En un muro puedes cambiarle el estado (existente, nuevo o a demoler) ahí mismo. Si la cubierta estorba, apágala con **Cubiertas**.
+- **Tocar en 3D (como en SketchUp):** toca con el lápiz un muro, el piso de un cuarto, una puerta o ventana, una losa o un elemento y sale una paleta junto al dedo:
+  - **Medir:** activa la cinta métrica.
+  - **Textura:** pinta la cara que tocaste con ladrillo, bloque, concreto, pañete pintado (con color), enchape (con color), piedra o madera. Eliges si pintas **esta cara**, **las dos caras** o **todo el cuarto** (por dentro o por fuera). En el piso: cerámica, madera, concreto, piedra… **Original** lo deja como estaba.
+  - **Ventana, Puerta o Vano:** la pone en el muro, centrada donde tocaste, con el tipo que estés usando (V1, P1…). Luego ajustas medidas y posición en el cuadro.
+  - **Estado:** existente, nuevo o a demoler.
+  - **Editar:** abre el cuadro con todos sus datos. **Borrar** lo quita (con Deshacer).
+- **Medir en 3D (cinta métrica):** botón **📏 Medir** arriba, o desde la paleta. Toca un punto y luego otro: se pega a esquinas y aristas. Muestra la distancia y te dice cuánto es en planta y cuánto en altura. Las medidas quedan guardadas en el proyecto; **↶ Última** quita la última y **Borrar medidas** las quita todas. Toca **Midiendo · Listo** para terminar.
+- Si la cubierta estorba para tocar los muros, apágala con **Cubiertas**.
 
 ## Uso diario sin internet
 
