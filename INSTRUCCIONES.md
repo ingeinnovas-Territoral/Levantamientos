@@ -229,6 +229,11 @@ Con el iPad conectado:
   - **Sensibilidad:** la barra de arriba hace que el lápiz gire y acerque más despacio o más rápido.
   - **Ver todo** vuelve a mostrar el proyecto completo.
 - **Tocar en 3D (como en SketchUp):** toca con el lápiz un muro, un piso, una puerta o ventana, una losa, una cubierta o un elemento y abajo sale una **barra de iconos**:
+  - **Mover, Girar, Alargar** (los tres primeros, en muros): tocas el botón y luego arrastras con el lápiz sobre el modelo.
+    - **Mover:** en un cuarto, el muro se corre en paralelo y los muros vecinos se ajustan rectos. Un muro suelto se mueve libre y se pega a las esquinas.
+    - **Girar:** arrastras alrededor del muro; se pega a 0°, 45° y 90°.
+    - **Alargar:** arrastras cerca de la punta que quieres estirar o acortar; conserva la dirección del muro.
+    - Mientras arrastras, la barra muestra la medida y todo respeta el redondeo elegido (1, 2, 5 o 10 cm). Si tocas otro muro sin arrastrar, ese queda seleccionado con la misma opción. ↶ deshace.
   - 📏 **Medir** (cinta métrica) · 🎨 **Textura** · ▦ **Ventana**, 🚪 **Puerta**, ⬚ **Vano** (la pone donde tocaste) · ◐ **Estado** · ✎ **Editar** · 🗑 **Borrar**.
   - Al tocar **Textura** salen encima las muestras de material como cuadritos. Si es un muro, los tres primeros iconos dicen si pintas **esta cara**, **las dos caras** o **todo el cuarto**. Más arriba salen los colores, el formato (cm) o el tamaño, y el botón de **girar 90°**. Arriba a la izquierda de la barra dice qué tocaste y qué material tiene.
   - En **puertas y ventanas**, el icono de **Acabado** cambia marco y hoja: madera, aluminio, negro, blanco o pintado (con color), y el vidrio: claro, bronce, reflectivo o esmerilado. Se aplica a todas las del mismo tipo (por ejemplo, todas las V1), y las nuevas de ese tipo salen igual.

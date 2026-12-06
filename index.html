@@ -372,7 +372,7 @@ const TEXD={"ladrillo":{"c":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=39;
+const APPVER=40;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -1503,7 +1503,8 @@ function dragApply(d,q){
       V[d.i]=lp;setVerts(s,d.fr,V);live={p:q,t:lock?'Largo '+f2(len(sub(lp,V[d.wo])))+' (misma dirección)':adjText(s,d.i,V)};break}
     case 'wmv':{const s=d.obj,V=d.V0.map(v=>v.slice()),ld=frToL(d.fr,q),l0=frToL(d.fr,d.p0);let dx=rl(ld[0]-l0[0]),dy=rl(ld[1]-l0[1]);
       /* se pega a esquinas de otros muros */
-      const sn=snapPt(add(toW(s,V[d.i]),sub(q,d.p0)),(z,k)=>z.id===s.id);if(sn.v){const t=frToL(d.fr,sn.p);dx=t[0]-V[d.i][0];dy=t[1]-V[d.i][1]}
+      if(s.walls.length>1){/* en un cuarto: se corre en paralelo para que los vecinos queden rectos */const u=unit(sub(V[d.j],V[d.i])),nn=[-u[1],u[0]],o=rl((ld[0]-l0[0])*nn[0]+(ld[1]-l0[1])*nn[1]);dx=nn[0]*o;dy=nn[1]*o}
+      const sn=s.walls.length>1?{v:false}:snapPt(add(toW(s,V[d.i]),sub(q,d.p0)),(z,k)=>z.id===s.id);if(sn.v){const t=frToL(d.fr,sn.p);dx=t[0]-V[d.i][0];dy=t[1]-V[d.i][1]}
       [d.i,d.j].forEach(k=>{V[k]=[V[k][0]+dx,V[k][1]+dy]});setVerts(s,d.fr,V);live={p:q,t:sn.v?'En la esquina':'Mover '+f2(Math.hypot(dx,dy))+' m'};break}
     case 'wrot':{const s=d.obj,V=d.V0.map(v=>v.slice()),lq=frToL(d.fr,q),a=Math.atan2(lq[1]-d.piv[1],lq[0]-d.piv[0]);
       const wr=deg(d.ang0+(a-d.a0))+(s.rot||0);let tgt=Math.round(wr*2)/2;for(const st of [90,45]){const r=Math.round(wr/st)*st;if(Math.abs(wr-r)<(st===90?4:2.5)){tgt=r;break}}
@@ -2672,8 +2673,8 @@ function init3D(){
   c.addEventListener('webglcontextrestored',()=>{T3.lost=false;Object.keys(BTX).forEach(k=>{BTX[k].needsUpdate=true});try{build3D(false)}catch(e){}},false);T3.scene=new THREE.Scene();T3.cam=new THREE.PerspectiveCamera(40,1,.05,500);
   T3.scene.add(new THREE.HemisphereLight(0xffffff,0x8a8f88,.72));const dl=new THREE.DirectionalLight(0xffffff,.75);dl.position.set(8,14,6);T3.scene.add(dl);T3.scene.add(dl.target);T3.sun=dl;
   T3.r.shadowMap.enabled=true;T3.r.shadowMap.type=THREE.PCFSoftShadowMap;dl.shadow.mapSize.set(1024,1024);dl.shadow.bias=-.0004;dl.shadow.normalBias=.02;
-  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);T3.ptrs.set(e.pointerId,[e.clientX,e.clientY]);T3.last=null;if(T3.ptrs.size===1)T3.down={x:e.clientX,y:e.clientY,t:Date.now(),moved:false};else T3.down=null});
-  c.addEventListener('pointermove',e=>{if(!T3.ptrs.has(e.pointerId))return;const prev=T3.ptrs.get(e.pointerId);T3.ptrs.set(e.pointerId,[e.clientX,e.clientY]);const k=view.s3||.6;
+  c.addEventListener('pointerdown',e=>{if(T3.edit&&!T3.ptrs.size&&!T3.ed&&t3EdStart(e)){c.setPointerCapture(e.pointerId);T3.edP=e.pointerId;return}if(T3.ed){T3.ed=null}c.setPointerCapture(e.pointerId);T3.ptrs.set(e.pointerId,[e.clientX,e.clientY]);T3.last=null;if(T3.ptrs.size===1)T3.down={x:e.clientX,y:e.clientY,t:Date.now(),moved:false};else T3.down=null});
+  c.addEventListener('pointermove',e=>{if(T3.ed&&e.pointerId===T3.edP){t3EdMove(e);return}if(!T3.ptrs.has(e.pointerId))return;const prev=T3.ptrs.get(e.pointerId);T3.ptrs.set(e.pointerId,[e.clientX,e.clientY]);const k=view.s3||.6;
     if(T3.down&&Math.hypot(e.clientX-T3.down.x,e.clientY-T3.down.y)>6){if(!T3.down.moved)a3Hide();T3.down.moved=true}
     if(T3.ptrs.size===1){if(T3.down&&!T3.down.moved)return;const dx=(e.clientX-prev[0])*.006*k,dy=(e.clientY-prev[1])*.006*k;
       if(T3.mode==='walk'){T3.walk.yaw-=dx;T3.walk.pitch=clamp(T3.walk.pitch-dy,-1.3,1.3)}else{T3.th-=dx;T3.ph=clamp(T3.ph-dy,.08,1.55)}}
@@ -2683,7 +2684,7 @@ function init3D(){
         else{T3.rad=clamp(T3.rad*zr,.6,300);const kk=T3.rad*.0016*k;T3.tgt[0]-=(Math.cos(T3.th)*dx)*kk;T3.tgt[2]-=(-Math.sin(T3.th)*dx)*kk;T3.tgt[1]+=dy*kk}}
       T3.last={d,c:cc}}
     req3()});
-  const up=e=>{const was=T3.down;T3.ptrs.delete(e.pointerId);T3.last=null;if(e.type!=='pointerup'||!was||was.moved||T3.ptrs.size)return;T3.down=null;
+  const up=e=>{if(T3.ed&&e.pointerId===T3.edP){t3EdEnd(e);return}const was=T3.down;T3.ptrs.delete(e.pointerId);T3.last=null;if(e.type!=='pointerup'||!was||was.moved||T3.ptrs.size)return;T3.down=null;
     const now=Date.now();if(T3.tap&&now-T3.tap.t<330&&Math.hypot(e.clientX-T3.tap.x,e.clientY-T3.tap.y)<30){T3.tap=null;clearTimeout(T3.tapT);t3Focus(e.clientX,e.clientY);return}
     T3.tap={t:now,x:e.clientX,y:e.clientY};clearTimeout(T3.tapT);T3.tapT=setTimeout(()=>{const tp=T3.tap;T3.tap=null;if(tp)t3Pick(tp.x,tp.y)},300)};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
@@ -2790,7 +2791,7 @@ function splitWallFaces(geo){const g0=geo.groups.find(x=>x.materialIndex===0);if
   geo.addGroup(g0.start,half,zA<=zB?0:2);geo.addGroup(g0.start+half,half,zA<=zB?2:0);rest.forEach(([a,b])=>geo.addGroup(a,b,1));return true}
 /* ---- paleta que sale al tocar algo en el 3D ---- */
 const A3={sub:null};
-function a3Hide(){const b=$('#a3');if(b)b.hidden=true;A3.sub=null;document.body.classList.remove('a3open')}
+function a3Hide(){const b=$('#a3');if(b)b.hidden=true;A3.sub=null;if(!T3.ed)T3.edit=null;document.body.classList.remove('a3open')}
 function a3Obj(){const H=T3.hit;if(!H)return{};const p=H.pick,s=p.sid&&P.spaces.find(x=>x.id===p.sid),w=s&&p.wid&&s.walls.find(x=>x.id===p.wid),o=w&&p.oid&&w.openings.find(x=>x.id===p.oid),sl=p.lid&&(P.slabs||[]).find(x=>x.id===p.lid),rf=p.rid&&(P.roofs||[]).find(x=>x.id===p.rid);return{p,s,w,o,sl,rf}}
 const swImg=k=>TEXD[m3(k).tex||k].t;
 /* remate (cara de arriba del muro, bordes de vanos y esquinas): un solo color neutro para que nunca se crucen dos texturas */
@@ -2810,17 +2811,21 @@ const I3={meas:'<path d="M3 15l12-12 6 6-12 12z M7 11l2 2 M10 8l2 2 M13 5l2 2" f
  ambas:'<path d="M4 6l8-3v15l-8 3z M12 3l8 3v15l-8-3z" fill="currentColor" opacity=".85" stroke="currentColor" stroke-width="1"/>',
  cuarto:'<path d="M3 20V8l9-5 9 5v12z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 20v-8h10v8" fill="currentColor" opacity=".6"/>',
  rot:'<path d="M19 12a7 7 0 1 1-2.1-5 M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+ mover:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+ girar:'<path d="M19 12a7 7 0 1 1-2.1-5 M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+ alargar:'<path d="M3 12h18M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3M3 7v10M21 7v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
  vidrio:'<path d="M5 3h14v18H5z" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="1.7"/><path d="M8 10l4-4 M8 15l8-8" stroke="currentColor" stroke-width="1.5"/>'};
 const svg3=k=>`<svg viewBox="0 0 24 24">${I3[k]||''}</svg>`;
-const C3={meas:'#e67e22',tex:'#8e44ad',fin:'#8e44ad',ventana:'#2980b9',puerta:'#8d5a33',vano:'#607d8b',reno:'#27ae60',props:'#34495e',name:'#16a085',del:'#c0392b',x:'#95a5a6',cara:'#8e44ad',ambas:'#8e44ad',cuarto:'#8e44ad',rot:'#2c3e50'};
+const C3={mover:'#2980b9',girar:'#8e44ad',alargar:'#16a085',meas:'#e67e22',tex:'#8e44ad',fin:'#8e44ad',ventana:'#2980b9',puerta:'#8d5a33',vano:'#607d8b',reno:'#27ae60',props:'#34495e',name:'#16a085',del:'#c0392b',x:'#95a5a6',cara:'#8e44ad',ambas:'#8e44ad',cuarto:'#8e44ad',rot:'#2c3e50'};
 const SN={'Poner ventana':'Ventana','Poner puerta':'Puerta','Poner vano':'Vano','Material':'Material','Cerrar':'Cerrar'};
 const ib3=(k,ic,lab,cls,on)=>`<button class="ib ${cls||''}${on?' on':''}" data-a3="${k}" title="${lab}" aria-label="${lab}" style="--c:${C3[ic]||'#7f8c8d'}"><span class="ic">${svg3(ic)}</span>${SN[lab]||lab}</button>`;
 const sw3=(x,on,sub)=>`<span class="swl"><button class="sw${on?' on':''}" data-a3="${sub}:${x.k}" title="${x.n}" aria-label="${x.n}" style="${x.st||`background-image:url(${swImg(x.k)});${x.tex?`background-color:${x.fc||x.c};background-blend-mode:multiply`:''}`}"></button>${x.sn||x.n}</span>`;
 function a3Cur(){const H=T3.hit,{p,s,w,sl}=a3Obj();if(p.t==='wall')return w&&w.mt&&w.mt[H.face||'e'];if(p.t==='space')return s&&s.mtF;if(p.t==='slab')return sl&&sl.mt;if(p.t==='roof'){const r=(P.roofs||[]).find(x=>x.id===p.rid);return r&&r.mt}return null}
 function a3Render(){const b=$('#a3'),H=T3.hit;if(!H){a3Hide();return}const {p,s,w,o,sl}=a3Obj();
-  const Bt=(k,ic,lab,cls)=>ib3(k,ic,lab,cls,A3.sub===k);let t='',acts='';
+  const Bt=(k,ic,lab,cls)=>ib3(k,ic,lab,cls,A3.sub===k||(k.startsWith('ed:')&&T3.edit===k.slice(3)));let t='',acts='';
   const cur=a3Cur(),mc=cur&&cur.k?m3(cur.k):null,mtxt=mc?' · '+(p.t!=='wall'&&mc.k==='enchape'?'Cerámica':mc.n)+(mc.tl?' '+(cur.f||mc.df).replace('x','×'):''):'';
-  if(p.t==='wall'&&w){t='Muro'+(H.face?(H.face==='i'?' interior':' exterior'):'')+mtxt;acts=Bt('meas','meas','Medir')+Bt('tex','tex','Textura')+Bt('ins:ventana','ventana','Poner ventana')+Bt('ins:puerta','puerta','Poner puerta')+Bt('ins:vano','vano','Poner vano')+Bt('reno','reno','Estado')+Bt('props','props','Editar')+Bt('del','del','Borrar','dng')}
+  if(p.t==='wall'&&w){t='Muro'+(H.face?(H.face==='i'?' interior':' exterior'):'')+mtxt;if(T3.edit)t={mover:'Mover: arrastra con el lápiz',girar:'Girar: arrastra alrededor',alargar:'Alargar: arrastra cerca de la punta'}[T3.edit];
+    acts=Bt('ed:mover','mover','Mover')+Bt('ed:girar','girar','Girar')+Bt('ed:alargar','alargar','Alargar')+'<span class="sep"></span>'+Bt('meas','meas','Medir')+Bt('tex','tex','Textura')+Bt('ins:ventana','ventana','Poner ventana')+Bt('ins:puerta','puerta','Poner puerta')+Bt('ins:vano','vano','Poner vano')+Bt('reno','reno','Estado')+Bt('props','props','Editar')+Bt('del','del','Borrar','dng')}
   else if(p.t==='op'&&o){const fx=o.fx||{},fn=FINS.find(x=>x[0]===fx.m);t=(o.type==='puerta'?'Puerta':o.type==='ventana'?'Ventana':'Vano')+(o.tipo?' '+o.tipo:'')+' '+f2(o.w)+'×'+f2(o.h)+(fn?' · '+fn[1]:'');acts=Bt('meas','meas','Medir')+(o.type!=='vano'?Bt('fin','fin','Acabado'):'')+Bt('props','props','Editar')+Bt('del','del','Borrar','dng')}
   else if(p.t==='space'&&s){t='Piso · '+(s.name||'Espacio')+mtxt;acts=Bt('meas','meas','Medir')+Bt('tex','tex','Textura')+Bt('name','name','Nombre')+Bt('props','props','Editar')}
   else if(p.t==='slab'&&sl){t='Losa'+mtxt;acts=Bt('meas','meas','Medir')+Bt('tex','tex','Textura')+Bt('props','props','Editar')+Bt('del','del','Borrar','dng')}
@@ -2851,6 +2856,18 @@ function a3Mat(k){const {p,s,w,sl}=a3Obj(),H=T3.hit;if(k&&!T3.hit)return;pushUnd
 function a3Col(c){a3Upd(sp=>{sp.c=c})}
 function a3Upd(fn){const {p,s,w,sl}=a3Obj(),H=T3.hit;pushUndo();const f=H.face||'e',ap=view.t3ap||'cara';
   const setC=sp=>{if(sp)fn(sp)};if(p.t==='roof'){const rf=(P.roofs||[]).find(x=>x.id===p.rid);setC(rf&&rf.mt);saved();build3D(false);a3Render();return}if(p.t==='wall'&&w){if(ap==='cara')setC(w.mt&&w.mt[f]);else if(ap==='ambas'){setC(w.mt&&w.mt.i);setC(w.mt&&w.mt.e)}else s.walls.forEach(x=>setC(x.mt&&x.mt[f]))}else if(p.t==='space')setC(s.mtF);else setC(sl&&sl.mt);saved();build3D(false);a3Render()}
+/* ---- mover, girar y alargar el muro directamente en el 3D ---- */
+function t3Plane(x,y,h){const c=$('#cv3'),r=c.getBoundingClientRect(),rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1),T3.cam);const v=new THREE.Vector3();return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-h),v)?[v.x,-v.z]:null}
+function t3EdStart(e){const {s,w}=a3Obj();if(!s||!w||!T3.hit)return false;const h=T3.hit.point.y,p=t3Plane(e.clientX,e.clientY,h);if(!p)return false;
+  const g=geom(s),V0=vertsOf(s),fr=frameOf(s),i=s.walls.indexOf(w),j=g.closed?(i+1)%V0.length:i+1;if(!V0[i]||!V0[j])return false;let d;
+  if(T3.edit==='mover')d={kind:'wmv',obj:s,i,j,V0,fr};
+  else if(T3.edit==='girar'){const one=s.walls.length===1,piv=one?mul(add(V0[i],V0[j]),.5):V0[i],lp=frToL(fr,p);d={kind:'wrot',obj:s,i,j,V0,fr,piv,a0:Math.atan2(lp[1]-piv[1],lp[0]-piv[0]),ang0:Math.atan2(V0[j][1]-V0[i][1],V0[j][0]-V0[i][0])}}
+  else{const A=toW(s,V0[i]),B=toW(s,V0[j]),near=len(sub(p,A))<len(sub(p,B));d={kind:'vtx',obj:s,i:near?i:j,wo:near?j:i,V0,fr}}
+  d.p0=p;d.h=h;d.moved=false;d.x0=e.clientX;d.y0=e.clientY;T3.ed=d;return true}
+function t3EdMove(e){const d=T3.ed;if(!d)return;if(!d.moved){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<5)return;d.moved=true;pushUndo()}const q=t3Plane(e.clientX,e.clientY,d.h);if(!q)return;
+  if(d.kind==='vtx'){/* la punta va hacia donde arrastras, a lo largo del muro */const dq=sub(q,d.p0),O=toW(d.obj,d.V0[d.wo]),E=toW(d.obj,d.V0[d.i]),u=unit(sub(E,O)),along=dq[0]*u[0]+dq[1]*u[1];dragApply(d,add(E,mul(u,along)))}else dragApply(d,q);
+  const tt=$('#a3 .ttl');if(tt&&live)tt.textContent=live.t;if(!T3.edRaf)T3.edRaf=requestAnimationFrame(()=>{T3.edRaf=0;build3D(false)})}
+function t3EdEnd(e){const d=T3.ed;T3.ed=null;live=null;if(!d)return;if(d.moved){saved();renderAll();a3Render()}else{t3Pick(e.clientX,e.clientY)}}
 function a3Insert(type){const {s,w}=a3Obj(),H=T3.hit;if(!s||!w)return;const sg=geom(s).segs.find(q=>q.w.id===w.id);if(!sg)return;
   const pl=toL(s,[H.point.x,-H.point.z]),u=(pl[0]-sg.a[0])*sg.d[0]+(pl[1]-sg.a[1])*sg.d[1];
   const o=newOp(type,type==='puerta'?view.doorSub:type==='ventana'?view.winSub:null);if(type==='vano'){if(view.vanoW)o.w=view.vanoW;if(view.vanoH)o.h=view.vanoH}
@@ -2870,7 +2887,8 @@ function a3Del(){const {p,s,w,o,sl}=a3Obj();pushUndo();
   else if(p.t==='roof')P.roofs=(P.roofs||[]).filter(x=>x.id!==p.rid);
   sel={t:'proj'};T3.hit=null;a3Hide();saved();renderAll();snack('Borrado',()=>{doUndo()})}
 $('#a3').addEventListener('click',e=>{const b=e.target.closest('[data-a3]');if(!b)return;const [k,v]=b.dataset.a3.split(/:(.*)/s);
-  if(k==='x'){a3Hide();return}
+  if(k==='x'){T3.edit=null;a3Hide();return}
+  if(k==='ed'){T3.edit=T3.edit===v?null:v;A3.sub=null;a3Render();if(T3.edit)toast({mover:'Arrastra el muro con el lápiz para moverlo. Los muros vecinos se ajustan.',girar:'Arrastra alrededor del muro para girarlo (se pega a 0°, 45° y 90°).',alargar:'Arrastra cerca de una punta del muro para alargarlo o acortarlo.'}[v]);return}
   if(k==='tex'||k==='reno'||k==='fin'){A3.sub=A3.sub===k?null:k;a3Render();return}
   if(k==='ap'){view.t3ap=v;a3Render();return}
   if(k==='mat'){a3Mat(v);return}
