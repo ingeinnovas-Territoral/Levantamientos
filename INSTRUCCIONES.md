@@ -98,6 +98,12 @@ Con el iPad conectado:
   - Lo que **escribes** en el cuadro de medidas o en una cota se respeta tal cual (por ejemplo 3.12).
 - **Medida exacta:** toca la cota de un muro, escribe la medida y toca OK.
   - Antes, elige **Fija inicio** o **Fija final**: esa esquina se queda quieta (cuadrito naranja) y el muro crece hacia la otra. Todo lo que está más allá de la esquina libre se corre con ella, como estirar en ArchiCAD.
+- **Muro seleccionado (herramienta Mover):** al tocar un muro salen tres agarraderas:
+  - **✥ azul (mover):** arrástrala y el muro se va completo para donde quieras; los muros vecinos se ajustan solos. Se pega a las esquinas de otros muros.
+  - **↻ morada (girar):** gira el muro; se pega solo a 0°, 45° y 90°, y si no, va de medio en medio grado. Si el muro está solo, gira sobre su centro; si es parte de un cuarto, gira sobre su punta de inicio.
+  - **● verdes (puntas):** alargar o acortar. Si arrastras en la misma dirección del muro, conserva el ángulo y solo cambia el largo.
+  - Arrastrar el muro mismo lo corre en paralelo, como antes.
+- **Redondear todo:** el redondeo de 1, 2, 5 o 10 cm aplica a todo: dibujar, mover muros, espacios, elementos, escaleras, cubiertas, cortes, textos y cotas, alargar, cambiar tamaños y mover puertas y ventanas.
 - **Cotas automáticas** (como en ArchiCAD, ordenadas en líneas):
   - Cada muro tiene su largo por la cara que mediste.
   - Si el muro tiene puertas, ventanas o vanos, va una cadena con los machones y los vanos. En la fachada va por fuera; si al otro lado hay otro cuarto, va por dentro para no montarse con las del vecino.

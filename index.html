@@ -372,7 +372,7 @@ const TEXD={"ladrillo":{"c":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=38;
+const APPVER=39;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -1387,7 +1387,7 @@ $('#elpal').addEventListener('click',e=>{const f=e.target.closest('[data-fam]');
 /* ---- ajustes (snap) ---- */
 const SNAPPX=14;
 function floorVerts(skip,all){const out=[];P.spaces.filter(s=>s.piso===view.piso).forEach(s=>{const g=geom(s);(g.closed?g.Pref:g.V).forEach((p,i)=>{if(skip&&skip(s,i))return;out.push(toW(s,p))});if(all&&g.ref!=='int'){g.P.forEach(p=>out.push(toW(s,p)))}if(all)g.segs.forEach(sg=>out.push(toW(s,sg.oa)))});return out}
-const r2=v=>Math.round(v*100)/100, r5=v=>Math.round(v*20)/20;
+const r2=v=>Math.round(v*100)/100, r5=v=>{const st=view.wallStep||.1;return Math.round(Math.round(v/st)*st*1000)/1000};
 function snapPt(p,skip){const tol=SNAPPX/view.scale;let best=null,bd=tol;floorVerts(skip,!skip).forEach(v=>{const d=len(sub(v,p));if(d<bd){bd=d;best=v}});return best?{p:best.slice(),v:true}:{p:[r5(p[0]),r5(p[1])],v:false}}
 /* esquinas de los muros existentes: interior, eje y exterior de cada esquina */
 /* muros sueltos que se tocan en una esquina: rellena el cuadrito de la esquina */
@@ -1447,7 +1447,9 @@ function handles(){const H=[];
     const o=16/view.scale;if(c.circ)H.push({k:'size',p:elLocal(e,e.w/2+o,0)});else H.push({k:'size',p:elLocal(e,e.w/2+o*.7,-e.d/2-o*.7)})}
   if(sel.t==='space'||sel.t==='wall'){const s=curSpace();if(!s)return H;const g=geom(s),pts=g.closed?g.Pref:g.V;let idx=pts.map((_,i)=>i);
     if(sel.t==='wall'){const i=s.walls.findIndex(w=>w.id===sel.wid);idx=[i,g.closed?(i+1)%pts.length:i+1]}
-    idx.forEach(i=>{if(pts[i])H.push({k:'vtx',i,p:toW(s,pts[i])})})}
+    idx.forEach((i,n)=>{if(pts[i])H.push({k:'vtx',i,p:toW(s,pts[i]),wo:sel.t==='wall'?idx[1-n]:null})});
+    if(sel.t==='wall'&&pts[idx[0]]&&pts[idx[1]]){const A=toW(s,pts[idx[0]]),B=toW(s,pts[idx[1]]),m=mul(add(A,B),.5),u=unit(sub(B,A)),nn=[-u[1],u[0]],sg=g.segs[idx[0]],side=sg?(rotV(s,sg.n)[0]*nn[0]+rotV(s,sg.n)[1]*nn[1]>0?1:-1):1,o=(sg?sg.t:.15)+Math.max(.3,34/view.scale);
+      H.push({k:'wmv',i:idx[0],j:idx[1],p:add(m,mul(u,-Math.min(len(sub(B,A))*.25,Math.max(.25,30/view.scale))))},{k:'wrot',i:idx[0],j:idx[1],p:add(m,mul(nn,side*o))})}}
   if(sel.t==='roof'){const r=curRoof();if(!r)return H;return roofHandles(r)}
   if(sel.t==='slab'){const sl=curSlab();if(!sl)return H;return roofHandles(sl)}
   if(sel.t==='line'){const l=curLine();if(l)l.pts.forEach((p,i)=>H.push({k:'lv',i,p}));return H}
@@ -1477,7 +1479,7 @@ function dragApply(d,q){
   if(d.kind==='txmv'){const t=d.obj,dd=sub(q,d.p0);t.x=Math.round((d.o0[0]+rl(dd[0]))*1000)/1000;t.y=Math.round((d.o0[1]+rl(dd[1]))*1000)/1000;live={p:q,t:'Mover texto'};return}
   if(d.kind==='newdim'){const sn=snapDim(q,d.pts,d.faces,d.A);let B=sn.p;if(!sn.k&&(view.dimMode||'al')==='al'){const dd=sub(B,d.A);if(Math.abs(dd[0])<Math.abs(dd[1])*.07)B=[d.A[0],B[1]];else if(Math.abs(dd[1])<Math.abs(dd[0])*.07)B=[B[0],d.A[1]]}d.B=B;d.bk=sn.k;const g=mDimPts({a:d.A,b:B,m:view.dimMode});live={p:q,t:f2(g.L)+' m'};return}
   if(d.kind==='dma'||d.kind==='dmb'){const dm=d.obj,o=d.kind==='dma'?dm.b:dm.a,sn=snapDim(q,d.pts,d.faces,o);if(d.kind==='dma')dm.a=sn.p;else dm.b=sn.p;live={p:q,t:f2(mDimPts(dm).L)+' m'};return}
-  if(d.kind==='dmoff'){const dm=d.obj,g=mDimPts(dm),v=sub(q,g.A);dm.off=Math.round(((v[0]*g.N[0]+v[1]*g.N[1])-d.grab)*100)/100;live={p:q,t:f2(g.L)+' m'};return}
+  if(d.kind==='dmoff'){const dm=d.obj,g=mDimPts(dm),v=sub(q,g.A);dm.off=r5((v[0]*g.N[0]+v[1]*g.N[1])-d.grab);live={p:q,t:f2(g.L)+' m'};return}
   if(d.kind==='newlin'){let B=rdrag(d.A,snapPt(q));const dd=sub(B,d.A);if(Math.abs(dd[0])<Math.abs(dd[1])*.08)B=[d.A[0],B[1]];else if(Math.abs(dd[1])<Math.abs(dd[0])*.08)B=[B[0],d.A[1]];d.B=B;live={p:q,t:f2(len(sub(B,d.A)))+' m'};return}
   if(d.kind==='lpt'){d.B=rdrag(ldraft&&ldraft.pts.length?ldraft.pts[ldraft.pts.length-1]:null,snapPt(q));return}
   if(d.kind==='linmv'){const l=d.obj,dd=[rl(q[0]-d.p0[0]),rl(q[1]-d.p0[1])];l.pts=d.pts0.map(p=>[Math.round((p[0]+dd[0])*1000)/1000,Math.round((p[1]+dd[1])*1000)/1000]);live={p:q,t:'Mover línea'};return}
@@ -1487,7 +1489,7 @@ function dragApply(d,q){
   if(['newroof','newrad','rpt'].includes(d.kind)){roofToolMove(d,q);return}
   const dl=sub(q,d.p0);
   switch(d.kind){
-    case 'el':{const e=d.obj,raw=add(d.o0,dl),sn=snapEl(e,raw);e.x=r2(sn.p[0]);e.y=r2(sn.p[1]);if(sn.rot!=null)e.rot=sn.rot;live={p:q,t:sn.kind==='esquina'?'En la esquina':sn.kind==='muro'?'Contra el muro':'X '+f2(e.x)+' · Y '+f2(e.y)};break}
+    case 'el':{const e=d.obj,raw=add(d.o0,dl),sn=snapEl(e,raw);e.x=sn.kind?r2(sn.p[0]):r5(sn.p[0]);e.y=sn.kind?r2(sn.p[1]):r5(sn.p[1]);if(sn.rot!=null)e.rot=sn.rot;live={p:q,t:sn.kind==='esquina'?'En la esquina':sn.kind==='muro'?'Contra el muro':'X '+f2(e.x)+' · Y '+f2(e.y)};break}
     case 'rot':{const e=d.obj,a=deg(Math.atan2(q[1]-e.y,q[0]-e.x))-90,rr=Math.round(a/90)*90;let v=Math.abs(a-rr)<6?rr:Math.round(a/5)*5;e.rot=normA(v);live={p:q,t:f2(e.rot).replace('.00','')+'°'};break}
     case 'size':{const e=d.obj,c=CAT[e.type]||{};const r=rad(e.rot||0),x=q[0]-e.x,y=q[1]-e.y,lx=x*Math.cos(r)+y*Math.sin(r),ly=-x*Math.sin(r)+y*Math.cos(r);
       const o=16/view.scale;if(c.circ){e.w=e.d=Math.max(.05,rl(2*(Math.hypot(lx,ly)-o)))}else{e.w=Math.max(.05,rl(2*(Math.abs(lx)-o*.7)));e.d=Math.max(.05,rl(2*(Math.abs(ly)-o*.7)))}
@@ -1496,7 +1498,17 @@ function dragApply(d,q){
     case 'vtx':{const s=d.obj,V=d.V0.map(v=>v.slice());const sn=snapPt(q,(z,i)=>z.id===s.id&&i===d.i);let lp=frToL(d.fr,sn.p);
       if(!sn.v){const n=V.length,closed=s.closed&&s.walls.length>=3;const nb=[d.i-1,d.i+1].map(j=>closed?(j+n)%n:j).filter(j=>j>=0&&j<n&&j!==d.i);const t=8/view.scale;
         nb.forEach(j=>{if(Math.abs(lp[0]-V[j][0])<t)lp[0]=V[j][0];if(Math.abs(lp[1]-V[j][1])<t)lp[1]=V[j][1]});lp=[rl(lp[0]),rl(lp[1])]}
-      V[d.i]=lp;setVerts(s,d.fr,V);live={p:q,t:adjText(s,d.i,V)};break}
+      let lock=false;if(d.wo!=null&&!sn.v){const O=V[d.wo],dir=unit(sub(d.V0[d.i],O)),v=sub(lp,O),along=v[0]*dir[0]+v[1]*dir[1],perp=Math.abs(v[0]*dir[1]-v[1]*dir[0]);
+        if(along>.05&&perp<Math.max(.03,along*Math.tan(rad(4)))){lp=add(O,mul(dir,rl(along)));lock=true}}
+      V[d.i]=lp;setVerts(s,d.fr,V);live={p:q,t:lock?'Largo '+f2(len(sub(lp,V[d.wo])))+' (misma dirección)':adjText(s,d.i,V)};break}
+    case 'wmv':{const s=d.obj,V=d.V0.map(v=>v.slice()),ld=frToL(d.fr,q),l0=frToL(d.fr,d.p0);let dx=rl(ld[0]-l0[0]),dy=rl(ld[1]-l0[1]);
+      /* se pega a esquinas de otros muros */
+      const sn=snapPt(add(toW(s,V[d.i]),sub(q,d.p0)),(z,k)=>z.id===s.id);if(sn.v){const t=frToL(d.fr,sn.p);dx=t[0]-V[d.i][0];dy=t[1]-V[d.i][1]}
+      [d.i,d.j].forEach(k=>{V[k]=[V[k][0]+dx,V[k][1]+dy]});setVerts(s,d.fr,V);live={p:q,t:sn.v?'En la esquina':'Mover '+f2(Math.hypot(dx,dy))+' m'};break}
+    case 'wrot':{const s=d.obj,V=d.V0.map(v=>v.slice()),lq=frToL(d.fr,q),a=Math.atan2(lq[1]-d.piv[1],lq[0]-d.piv[0]);
+      const wr=deg(d.ang0+(a-d.a0))+(s.rot||0);let tgt=Math.round(wr*2)/2;for(const st of [90,45]){const r=Math.round(wr/st)*st;if(Math.abs(wr-r)<(st===90?4:2.5)){tgt=r;break}}
+      const da=rad(tgt-(s.rot||0))-d.ang0,c=Math.cos(da),si=Math.sin(da),rot=v=>{const x=v[0]-d.piv[0],y=v[1]-d.piv[1];return[d.piv[0]+x*c-y*si,d.piv[1]+x*si+y*c]};
+      [d.i,d.j].forEach(k=>{if(len(sub(V[k],d.piv))>1e-9)V[k]=rot(V[k])});setVerts(s,d.fr,V);const nA=((tgt%360)+360)%360;live={p:q,t:'Muro a '+(Math.round(nA*2)/2)+'° · giro '+(Math.round(deg(da)*2)/2)+'°'};break}
     case 'wall':{const s=d.obj,V=d.V0.map(v=>v.slice()),n=V.length,ld=frToL(d.fr,q),l0=frToL(d.fr,d.p0),nn=d.nrm,off=rl((ld[0]-l0[0])*nn[0]+(ld[1]-l0[1])*nn[1]);
       [d.i,d.j].forEach(k=>{if(k<n)V[k]=[V[k][0]+nn[0]*off,V[k][1]+nn[1]*off]});setVerts(s,d.fr,V);live={p:q,t:(off>=0?'+':'')+f2(off)+' m'};break}
     case 'op':case 'opA':case 'opB':{const s=d.s,w=d.w,o=d.obj,g=geom(s),sg=g.segs[s.walls.indexOf(w)];const lp=toL(s,q),al=(lp[0]-sg.a[0])*sg.d[0]+(lp[1]-sg.a[1])*sg.d[1];
@@ -1527,7 +1539,9 @@ function toolDown(p,pt){
   if(t==='sel'){
     const h=hitHandle(p);
     if(h){if(h.k==='rot'||h.k==='size')return startDrag(h.k,p,{obj:curEl()});
-      if(h.k==='vtx'){const s=curSpace();return startDrag('vtx',p,{obj:s,i:h.i,V0:vertsOf(s),fr:frameOf(s)})}
+      if(h.k==='vtx'){const s=curSpace();return startDrag('vtx',p,{obj:s,i:h.i,wo:h.wo,V0:vertsOf(s),fr:frameOf(s)})}
+      if(h.k==='wmv'||h.k==='wrot'){const s=curSpace(),V0=vertsOf(s),fr=frameOf(s),one=s.walls.length===1;const piv=h.k==='wrot'?(one?mul(add(V0[h.i],V0[h.j]),.5):V0[h.i]):null;
+        return startDrag(h.k,p,{obj:s,i:h.i,j:h.j,V0,fr,piv,a0:piv?Math.atan2(frToL(fr,p)[1]-piv[1],frToL(fr,p)[0]-piv[0]):0,ang0:Math.atan2(V0[h.j][1]-V0[h.i][1],V0[h.j][0]-V0[h.i][0])})}
       if(h.k==='opA'||h.k==='opB')return startDrag(h.k,p,{obj:curOp(),s:curSpace(),w:curWall()})
       if((sel.t==='roof'||sel.t==='slab')&&['rv','re','rrot','rsx','rsy','psx','psy'].includes(h.k))return roofDragStart(h,p,sel.t==='slab'?curSlab():null)
       if(h.k==='lv'){return startDrag('lv',p,{obj:curLine(),i:h.i})}
@@ -1714,7 +1728,12 @@ function drawOverlay(tf){
       const q=[A,B,add(B,N),add(A,N)].map(p=>tf(...toW(s,p)));c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=COL.accentwash;c.fill();c.strokeStyle=COL.accent;c.lineWidth=2;c.stroke()}}
     if(sel.t==='text'){const t=curTxt();if(t&&(t.piso||1)===view.piso){const q=txBox(t).map(p=>tf(...p));c.setLineDash([4,3]);c.strokeStyle=COL.accent;c.lineWidth=1.5;c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.stroke();c.setLineDash([])}}
     if(sel.t==='el'&&view.tool==='sel'){const e=curEl();if(e&&!(CAT[e.type]||{}).marker){const a=tf(e.x,e.y),b=tf(...elLocal(e,0,e.d/2+Math.max(.25,26/view.scale)));c.strokeStyle=COL.accent;c.lineWidth=1.5;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}}
-    handles().forEach(h=>dot(h.p,h.k==='rot'||h.k==='rrot'?8:h.k==='re'?5:7,h.k==='rot'||h.k==='rrot'||h.k==='re'?COL.accent:COL.panel,COL.accent));
+    handles().forEach(h=>{if(h.k==='wmv'||h.k==='wrot'){const [x,y]=tf(h.p[0],h.p[1]);c.save();c.beginPath();c.arc(x,y,15,0,Math.PI*2);c.fillStyle=h.k==='wmv'?'#2980b9':'#8e44ad';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=1.8;c.lineCap='round';
+        if(h.k==='wmv'){[[1,0],[-1,0],[0,1],[0,-1]].forEach(([ux,uy])=>{c.beginPath();c.moveTo(x,y);c.lineTo(x+ux*9,y+uy*9);c.stroke();c.beginPath();c.moveTo(x+ux*10,y+uy*10);c.lineTo(x+ux*6-uy*3,y+uy*6+ux*3);c.lineTo(x+ux*6+uy*3,y+uy*6-ux*3);c.closePath();c.fill()})}
+        else{c.beginPath();c.arc(x,y,7,-Math.PI*.15,Math.PI*1.35);c.stroke();const ex=x+7*Math.cos(-Math.PI*.15),ey=y+7*Math.sin(-Math.PI*.15);c.beginPath();c.moveTo(ex+4,ey-1);c.lineTo(ex-1,ey-4);c.lineTo(ex-1,ey+3);c.closePath();c.fill()}
+        c.restore();return}
+      if(h.k==='vtx'&&h.wo!=null){dot(h.p,9,'#16a085','#fff');return}
+      dot(h.p,h.k==='rot'||h.k==='rrot'?8:h.k==='re'?5:7,h.k==='rot'||h.k==='rrot'||h.k==='re'?COL.accent:COL.panel,COL.accent)});
     const sgp=drag&&drag.kind==='muro'&&drag.prev?{A:drag.A,sg:drag.prev}:hover;
     if(sgp){const a=tf(...sgp.A),b=tf(...sgp.sg.B);const cs0=chainSpace(),sd=cs0&&cs0.walls.length?effSide(cs0):view.wallSide,rf=cs0?cs0.ref||'int':view.wallRef||'int';
       if(sd==='izq'||sd==='der'){const dv=sub(sgp.sg.B,sgp.A),L=len(dv)||1e-9,d=[dv[0]/L,dv[1]/L],S=sd==='der'?[d[1],-d[0]]:[-d[1],d[0]],t=trace.t,o0=rf==='eje'?-t/2:0,o1=rf==='eje'?t/2:t;const q=[add(sgp.A,mul(S,o0)),add(sgp.sg.B,mul(S,o0)),add(sgp.sg.B,mul(S,o1)),add(sgp.A,mul(S,o1))].map(p=>tf(...p));c.globalAlpha=.45;c.fillStyle=COL.accent;c.beginPath();q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill();c.globalAlpha=1;c.strokeStyle=COL.accent;c.lineWidth=2.5;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}
@@ -1911,7 +1930,7 @@ function propsModel(){let t='',info='';const F=[],A=[],f=(l,o,k,v,x)=>F.push(Obj
     f('Largo · '+({int:'c. interior',eje:'eje',ext:'c. exterior'}[s.ref||'int']),'wlen','len',sg.refL,{full:1});f('Espesor','wall','t',w.t);f('Alto','wall','hIni',w.hIni,{nul:1,ph:f2(s.h)});
     f('Alto final','wall','hFin',w.hFin,{nul:1,ph:f2(w.hIni!=null?w.hIni:s.h)});
     var extra=sideCtl(s)+renoChips(w.reno||'exist','reno');
-    info=`Esquina fija: <button class="btn sm${(view.anchor||'ini')==='ini'?' on':''}" data-pc="anc" data-v="ini">inicio</button> <button class="btn sm${view.anchor==='fin'?' on':''}" data-pc="anc" data-v="fin">final</button>`;
+    info=`<span style="display:block;margin-bottom:4px"><b style="color:#2980b9">✥</b> mover · <b style="color:#8e44ad">↻</b> girar · <b style="color:#16a085">●</b> puntas: alargar</span>Esquina fija: <button class="btn sm${(view.anchor||'ini')==='ini'?' on':''}" data-pc="anc" data-v="ini">inicio</button> <button class="btn sm${view.anchor==='fin'?' on':''}" data-pc="anc" data-v="fin">final</button>`;
     A.push(['wflip','Voltear muro'],['tool:puerta','+ Puerta'],['tool:ventana','+ Ventana'],['del','Eliminar','dng'])}
   else if(sel.t==='op'&&curOp()){const o=curOp(),s=curSpace(),w=curWall(),sg=geom(s).segs[s.walls.indexOf(w)];t=opCodes()[o.id]+' · '+(o.type==='vano'?'Vano':opSubName(o));
     f('Ancho','op:'+o.id,'w',o.w);f('Alto','op:'+o.id,'h',o.h);f('Antepecho','op:'+o.id,'sill',o.sill);f('Desde esq.','op:'+o.id,'off',r2(o.off-sg.s0));
@@ -1981,7 +2000,7 @@ const PALT={texto:null,cota:null,puerta:'oppal',ventana:'oppal',cub:'roofpal',es
 const TOOLOBJ={texto:'text',cota:'dim',puerta:'op',ventana:'op',vano:'op',cub:'roof',esc:'stair',losa:'slab',el:'el',pat:'el',corte:'section',foto:'-',borrar:'-',esp:'-',lin:'line'};
 const dimModeChips=(cur,pc)=>`<div class="chips">${[['al','Alineada'],['h','Horizontal'],['v','Vertical']].map(([k,n])=>`<button class="${cur===k?'on':''}" data-pc="${pc}" data-v="${k}">${n}</button>`).join('')}</div>`;
 const dimSetChips=()=>`<div class="cap">Cotas automáticas ${view.dimOps?'':'(apagadas)'}</div><div class="chips dset"><button class="${view.dimOps?'on':''} dsall" data-pc="dall">${view.dimOps?'Visibles · toca para ocultar':'Ocultas · toca para ver'}</button>${DIMN.map(([k,n])=>`<button class="${view.dimSet[k]?'on':''}" data-pc="dset" data-v="${k}">${n}</button>`).join('')}</div>`;
-const roundChips=()=>{const st=view.wallStep||.1;return`<div class="cap">Redondear lo que dibujas a</div><div class="chips">${[[.01,'1 cm'],[.05,'5 cm'],[.1,'10 cm']].map(([v,n])=>`<button class="${Math.abs(st-v)<1e-6?'on':''}" data-pc="ws" data-v="${v}">${n}</button>`).join('')}</div>`};
+const roundChips=()=>{const st=view.wallStep||.1;return`<div class="cap">Redondear todo (dibujar, mover, alargar) a</div><div class="chips">${[[.01,'1 cm'],[.02,'2 cm'],[.05,'5 cm'],[.1,'10 cm']].map(([v,n])=>`<button class="${Math.abs(st-v)<1e-6?'on':''}" data-pc="ws" data-v="${v}">${n}</button>`).join('')}</div>`};
 function palRender(id){if(id==='oppal')renderOpPal(opPalMode==='change'&&curOp()?curOp().type:view.tool);else if(id==='roofpal')renderRoofPal();else if(id==='stairpal')renderStairPal();else if(id==='slabpal')renderSlabPal();else if(id==='elpal')renderPal()}
 function toolModel(t){if(!(t in PALT))return null;const id=PALT[t];let ch='';const F=[],f=(l,k,v,x)=>F.push(Object.assign({l,o:'tdef',k,v},x||{}));let extra='';
   if(t==='puerta'||t==='ventana'){const sub=t==='puerta'?view.doorSub:view.winSub,f=(OPSUB[t]||[]).find(x=>x[0]===sub);ch=f?f[1]:''}
@@ -2183,7 +2202,7 @@ $('#photoIn').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f
 
 /* ---- marcas de cámara en la planta ---- */
 function hitPhotoMark(p){const L=photosOf(P).filter(ph=>ph.x!=null&&(ph.piso||1)===view.piso);for(let i=L.length-1;i>=0;i--)if(len(sub(p,[L[i].x,L[i].y]))*view.scale<17)return L[i];return null}
-function photoMarkMove(d,q){const ph=photosOf(P).find(x=>x.id===d.id);if(ph){ph.x=r2(d.o0[0]+q[0]-d.p0[0]);ph.y=r2(d.o0[1]+q[1]-d.p0[1])}}
+function photoMarkMove(d,q){const ph=photosOf(P).find(x=>x.id===d.id);if(ph){ph.x=r5(d.o0[0]+q[0]-d.p0[0]);ph.y=r5(d.o0[1]+q[1]-d.p0[1])}}
 function drawPhotoMarks(c,tf){photosOf(P).forEach(ph=>{if(ph.x==null||(ph.piso||1)!==view.piso)return;const [x,y]=tf(ph.x,ph.y);
   c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fillStyle=COL.ink;c.fill();c.lineWidth=2;c.strokeStyle=COL.paper;c.stroke();
   c.fillStyle=COL.paper;c.fillRect(x-7,y-4,14,9);c.fillRect(x-3,y-6,6,3);c.beginPath();c.arc(x,y+.5,3,0,Math.PI*2);c.fillStyle=COL.ink;c.fill();
