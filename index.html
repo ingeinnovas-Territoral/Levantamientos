@@ -372,7 +372,7 @@ const TEXD={"ladrillo":{"c":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/
 "use strict";
 /* ============ utilidades ============ */
 const $=s=>document.querySelector(s);
-const APPVER=40;
+const APPVER=41;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const num=(v,d=0)=>{if(v==null)return d;const m=String(v).replace(/,/g,'.').match(/-?\d*\.?\d+/);return m?parseFloat(m[0]):d};
@@ -409,9 +409,124 @@ const CAT={
   patologia:{n:'Patología',w:.3,d:.3,h:0,z:1.2,marker:1},
 };
 /* ============ biblioteca de objetos por familias ============ */
-const FAMS=[['estructura','Estructura'],['instal','Instalaciones'],['cocina','Cocina'],['bano','Baño'],['ropas','Zona de ropas'],['sala','Sala'],['comedor','Comedor'],['alcoba','Alcoba'],['oficina','Oficina'],['exterior','Exterior y vehículos'],['otros','Otros']];
+const FAMS=[['estructura','Estructura'],['instal','Instalaciones'],['cocina','Cocina'],['bano','Baño'],['ropas','Zona de ropas'],['sala','Sala'],['comedor','Comedor'],['alcoba','Alcoba'],['oficina','Oficina'],['exterior','Exterior y vehículos'],['deporte','Escenarios deportivos'],['otros','Otros']];
 const famOf={columna:'estructura',colcirc:'estructura',viga:'estructura',vigacanal:'estructura',escalera:'estructura',meson:'cocina',lavaplatos:'cocina',sanitario:'bano',lavamanos:'bano',ducha:'bano',lavadero:'ropas',tanque:'instal',tablero:'instal',medidor:'instal',rejilla:'instal',caja:'instal',mueble:'otros'};
 Object.entries(famOf).forEach(([k,f])=>{CAT[k].fam=f});
+/* ============ escenarios deportivos ============ */
+Object.assign(CAT,{
+  canchamulti:{n:'Cancha múltiple',w:33,d:21,h:.08,z:0,court:'multi',mg:1.5,fam:'deporte',nobox:1},
+  canchabalon:{n:'Cancha de baloncesto',w:32,d:19,h:.08,z:0,court:'balon',mg:2,fam:'deporte',nobox:1},
+  canchamicro:{n:'Cancha de microfútbol',w:42,d:22,h:.08,z:0,court:'micro',mg:1,fam:'deporte',nobox:1},
+  canchavoley:{n:'Cancha de voleibol',w:24,d:15,h:.08,z:0,court:'voley',mg:3,fam:'deporte',nobox:1},
+  canchatenis:{n:'Cancha de tenis',w:36.6,d:18.3,h:.08,z:0,court:'tenis',mg:0,fam:'deporte',nobox:1},
+  canchaf5:{n:'Fútbol 5 / sintética',w:37,d:22,h:.08,z:0,court:'f5',mg:1,fam:'deporte',nobox:1},
+  canchaf11:{n:'Cancha de fútbol 11',w:108,d:72,h:.08,z:0,court:'f11',mg:4,fam:'deporte',nobox:1},
+  tablerobalon:{n:'Tablero de baloncesto',w:1.8,d:1.6,h:3.95,z:0,sport:'hoop',fam:'deporte',nobox:1},
+  porteria:{n:'Portería de microfútbol',w:3,d:.8,h:2,z:0,sport:'goal',fam:'deporte',nobox:1},
+  porteria11:{n:'Portería de fútbol 11',w:7.32,d:1.5,h:2.44,z:0,sport:'goal',fam:'deporte',nobox:1},
+  mallavoley:{n:'Malla de voleibol',w:11,d:.15,h:2.43,z:0,sport:'net',fam:'deporte',nobox:1},
+  graderia:{n:'Gradería',w:10,d:2.8,h:1.6,z:0,sport:'grada',fam:'deporte'},
+  banca:{n:'Banca de suplentes',w:3,d:.5,h:.45,z:0,fam:'deporte'},
+  cerramiento:{n:'Malla de cerramiento',w:10,d:.06,h:3,z:0,sport:'fence',fam:'deporte',nobox:1},
+  colmetal:{n:'Columna metálica',w:.3,d:.3,h:8,z:0,fill:'col',fam:'estructura'}
+});
+/* medidas reglamentarias del campo de juego (largo × ancho) y colores de líneas */
+const COURT_OFF={balon:[28,15],voley:[18,9],tenis:[23.77,10.97]};
+const SURF={pintura:{n:'Pintura',f:'#2f6fa3',m:'#3e8e5e',p:'#dfe9f3',pm:'#e4efe4'},concreto:{n:'Concreto',f:'#a9aba7',m:'#999b97',p:'#ecebe7',pm:'#e2e1dc'},grama:{n:'Grama',f:'#3f8f3a',m:'#357a31',p:'#e3f0df',pm:'#d8e9d3'},madera:{n:'Madera',f:'#c99a5b',m:'#a97c45',p:'#f3e7d4',pm:'#eadbc3'},arcilla:{n:'Arcilla',f:'#c1693c',m:'#b05e35',p:'#f3dfd2',pm:'#ecd3c4'}};
+const SURF_DEF={multi:'pintura',balon:'pintura',micro:'pintura',voley:'pintura',tenis:'pintura',f5:'grama',f11:'grama'};
+const LCOL3={w:'#ffffff',y:'#f4d03f',b:'#7fc8f8'},LCOL2={w:'#1b2328',y:'#b9770e',b:'#2471a3'};
+function fieldDims(e){const c=CAT[e.type]||{},o=COURT_OFF[c.court],mg=e.mg??c.mg??1;if(o)return[Math.min(o[0],e.w),Math.min(o[1],e.d)];return[Math.max(1,e.w-2*mg),Math.max(1,e.d-2*mg)]}
+const arcP=(cx,cy,r,a0,a1,n=24)=>Array.from({length:n+1},(_,i)=>{const a=a0+(a1-a0)*i/n;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]});
+/* líneas de cada deporte en coordenadas del campo (centro 0,0; x a lo largo) */
+function courtLines(kind,L,W){const out=[],P_=(pts,col,closed)=>out.push({pts,col,closed}),rect=(x0,y0,x1,y1,col)=>P_([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],col,1),ln=(a,b,col)=>P_([a,b],col),circ=(cx,cy,r,col)=>P_(arcP(cx,cy,r,0,Math.PI*2,40),col,1);
+  const basket=(L,W,col)=>{rect(-L/2,-W/2,L/2,W/2,col);ln([0,-W/2],[0,W/2],col);circ(0,0,1.8,col);
+    [-1,1].forEach(sg=>{const xe=sg*L/2,bx=sg*(L/2-1.575),xk=xe-sg*5.8;rect(Math.min(xe,xk),-2.45,Math.max(xe,xk),2.45,col);circ(xk,0,1.8,col);
+      const yl=Math.min(6.6,W/2-.05),a=Math.asin(Math.min(1,yl/6.75)),xa=bx-sg*Math.sqrt(Math.max(0,6.75*6.75-yl*yl));ln([xe,yl],[xa,yl],col);ln([xe,-yl],[xa,-yl],col);
+      P_(arcP(bx,0,6.75,sg>0?Math.PI-a:-a,sg>0?Math.PI+a:a,30),col)})};
+  const futsal=(L,W,col,pa)=>{rect(-L/2,-W/2,L/2,W/2,col);ln([0,-W/2],[0,W/2],col);circ(0,0,3,col);
+    [-1,1].forEach(sg=>{const xe=sg*L/2,d=-sg,r=Math.min(pa,W/2-1.6);if(r<1)return;
+      /* área: cuarto de círculo desde cada palo + recta de 3 m */
+      P_(arcP(xe,1.5,r,Math.PI/2,sg<0?0:Math.PI,12),col);P_(arcP(xe,-1.5,r,sg<0?0:Math.PI,sg<0?-Math.PI/2:Math.PI*1.5,12),col);ln([xe+d*r,-1.5],[xe+d*r,1.5],col);
+      circ(xe+d*6,0,.1,col);if(L>=24)circ(xe+d*10,0,.1,col)})};
+  const volley=(L,W,col)=>{rect(-L/2,-W/2,L/2,W/2,col);ln([0,-W/2-1],[0,W/2+1],col);ln([-3,-W/2],[-3,W/2],col);ln([3,-W/2],[3,W/2],col)};
+  if(kind==='balon')basket(L,W,'w');
+  else if(kind==='micro')futsal(L,W,'w',6);
+  else if(kind==='f5')futsal(L,W,'w',Math.min(6,W/3));
+  else if(kind==='voley')volley(L,W,'w');
+  else if(kind==='multi'){futsal(L,W,'w',6);basket(Math.min(28,L),Math.min(15,W),'y');volley(Math.min(18,L),Math.min(9,W),'b')}
+  else if(kind==='tenis'){rect(-L/2,-W/2,L/2,W/2,'w');const ys=4.115;ln([-L/2,-ys],[L/2,-ys],'w');ln([-L/2,ys],[L/2,ys],'w');ln([-6.4,-ys],[-6.4,ys],'w');ln([6.4,-ys],[6.4,ys],'w');ln([-6.4,0],[6.4,0],'w');ln([0,-W/2-.914],[0,W/2+.914],'w');ln([-L/2,0],[-L/2+.1,0],'w');ln([L/2,0],[L/2-.1,0],'w')}
+  else if(kind==='f11'){rect(-L/2,-W/2,L/2,W/2,'w');ln([0,-W/2],[0,W/2],'w');circ(0,0,9.15,'w');circ(0,0,.15,'w');
+    [-1,1].forEach(sg=>{const xe=sg*L/2,d=-sg;rect(Math.min(xe,xe+d*16.5),-20.16,Math.max(xe,xe+d*16.5),20.16,'w');rect(Math.min(xe,xe+d*5.5),-9.16,Math.max(xe,xe+d*5.5),9.16,'w');circ(xe+d*11,0,.15,'w');
+      const a=Math.acos(5.5/9.15);P_(arcP(xe+d*11,0,9.15,sg>0?Math.PI-a:-a,sg>0?Math.PI+a:a,16),'w');
+      [-1,1].forEach(t=>P_(arcP(xe,t*W/2,1,sg>0?(t>0?Math.PI:Math.PI/2):(t>0?-Math.PI/2:0),sg>0?(t>0?Math.PI*1.5:Math.PI):(t>0?0:Math.PI/2),6),'w'))})}
+  return out}
+function courtPlan(dl,e,isSel){const c=CAT[e.type],sf=SURF[e.sup||SURF_DEF[c.court]]||SURF.pintura,[L,W]=fieldDims(e),Lp=(x,y)=>elLocal(e,x,y),ly='DEPORTES';
+  dl.push({k:'poly',pts:elCorners(e),closed:1,fill:'el',fc:sf.pm,st:isSel?'sel':'thin',ly});
+  dl.push({k:'poly',pts:[[-L/2,-W/2],[L/2,-W/2],[L/2,W/2],[-L/2,W/2]].map(p=>Lp(...p)),closed:1,fill:'el',fc:sf.p,st:null,ly});
+  courtLines(c.court,L,W).forEach(o=>dl.push({k:'poly',pts:o.pts.map(p=>Lp(...p)),closed:o.closed?1:0,fill:null,st:'thin',sc:LCOL2[o.col],ly}));
+  if(!e.par)txt(dl,Lp(0,-W/2-Math.min(.9,(e.d-W)/4)),c.n+' · '+f2(L)+' × '+f2(W),2.2,{st:'ink2',ly,ang:rad(e.rot||0)})}
+function sportPlan(dl,e,isSel){const c=CAT[e.type],Lp=(x,y)=>elLocal(e,x,y),st=isSel?'sel':'thin',ly='DEPORTES',hw=e.w/2,hd=e.d/2;
+  if(c.sport==='hoop'){dl.push(L_(Lp(-hw,hd),Lp(hw,hd),isSel?'sel':'ink',ly));dl.push({k:'circle',c:Lp(0,hd-.15-.225),r:.225,st,ly});dl.push(L_(Lp(0,-hd+.1),Lp(0,hd),st,ly));dl.push({k:'circle',c:Lp(0,-hd+.1),r:.1,st,ly,fill:'col'})}
+  else if(c.sport==='goal'){dl.push({k:'poly',pts:[Lp(-hw,hd),Lp(-hw,-hd),Lp(hw,-hd),Lp(hw,hd)],closed:0,fill:null,st:isSel?'sel':'ink',ly});dl.push({k:'circle',c:Lp(-hw,hd),r:.05,st,ly,fill:'col'},{k:'circle',c:Lp(hw,hd),r:.05,st,ly,fill:'col'})}
+  else if(c.sport==='net'){dl.push(L_(Lp(-hw,0),Lp(hw,0),isSel?'sel':'dash',ly));dl.push({k:'circle',c:Lp(-hw,0),r:.06,st,ly,fill:'col'},{k:'circle',c:Lp(hw,0),r:.06,st,ly,fill:'col'})}
+  else if(c.sport==='fence'){dl.push(L_(Lp(-hw,0),Lp(hw,0),isSel?'sel':'ink',ly));const n=Math.max(1,Math.round(e.w/2.5));for(let i=0;i<=n;i++){const x=-hw+e.w*i/n;dl.push({k:'circle',c:Lp(x,0),r:.04,st,ly,fill:'col'})}}
+  else if(c.sport==='grada'){const n=Math.max(2,Math.round(e.d/.7));for(let i=1;i<n;i++){const y=-hd+e.d*i/n;dl.push(L_(Lp(-hw,y),Lp(hw,y),'thin',ly))}}}
+/* equipos que trae cada cancha (posición relativa al centro, giro relativo) */
+function courtKit(e){const c=CAT[e.type],[L,W]=fieldDims(e),k=[];const hoops=Lb=>{k.push(['tablerobalon',-Lb/2+.4,0,-90],['tablerobalon',Lb/2-.4,0,90])},goals=(t,Lg,dd)=>{k.push([t,-Lg/2-dd/2,0,-90],[t,Lg/2+dd/2,0,90])};
+  if(c.court==='balon')hoops(L);
+  else if(c.court==='micro'||c.court==='f5')goals('porteria',L,.8);
+  else if(c.court==='f11')goals('porteria11',L,1.5);
+  else if(c.court==='voley')k.push(['mallavoley',0,0,90,{w:W+2.2}]);
+  else if(c.court==='tenis')k.push(['mallavoley',0,0,90,{w:W+1.83+.2,h:1.07}]);
+  else if(c.court==='multi'){hoops(Math.min(28,L));goals('porteria',L,.8);k.push(['mallavoley',0,0,90,{w:Math.min(9,W)+2.2}])}
+  return k}
+const courtOf=e=>e&&e.par&&P.elements.find(x=>x.id===e.par);
+function kidRel(court,k){const r=rad(court.rot||0),dx=k.x-court.x,dy=k.y-court.y;k.rel=[Math.round((dx*Math.cos(r)+dy*Math.sin(r))*1000)/1000,Math.round((-dx*Math.sin(r)+dy*Math.cos(r))*1000)/1000,normA((k.rot||0)-(court.rot||0))]}
+function addCourtKit(e){P.elements=P.elements.filter(x=>!(x.par===e.id&&x.kit));courtKit(e).forEach(([t,x,y,rr,o])=>{const c=CAT[t],p=elLocal(e,x,y),k=Object.assign({id:uid(),type:t,x:r2(p[0]),y:r2(p[1]),rot:normA((e.rot||0)+rr),piso:e.piso||1,w:c.w,d:c.d,h:c.h,z:e.z||0,nota:'',par:e.id,kit:1,rel:[x,y,rr]},o||{});P.elements.push(k)})}
+/* cuando la cancha se mueve o gira, sus equipos, columnas y cubierta la siguen */
+function courtSig(e){return[e.x,e.y,e.rot||0,e.w,e.d,e.mg??''].join('|')}
+function courtSyncAll(){P.elements.forEach(e=>{const c=CAT[e.type];if(!c||!c.court)return;const sig=courtSig(e),kids=P.elements.filter(k=>k.par===e.id);
+  if(e._sig&&e._sig!==sig){kids.forEach(k=>{if(!k.rel)return;const p=elLocal(e,k.rel[0],k.rel[1]);k.x=Math.round(p[0]*1000)/1000;k.y=Math.round(p[1]*1000)/1000;k.rot=normA((e.rot||0)+k.rel[2])});courtRoofSync(e)}
+  else kids.forEach(k=>kidRel(e,k));
+  Object.defineProperty(e,'_sig',{value:sig,writable:true,enumerable:false,configurable:true})})}
+function courtCover(e,forma,hA){const c=CAT[e.type];if(!c||!c.court)return;hA=hA||(P.roofs||[]).find(r=>r.court===e.id)?.hA||8;
+  P.roofs=(P.roofs||[]).filter(r=>r.court!==e.id);P.elements=P.elements.filter(x=>!(x.par===e.id&&x.colc));if(!forma)return;
+  const n=Math.max(2,Math.round(e.w/6)),yc=e.d/2+.4,xs=[];for(let i=0;i<=n;i++)xs.push(Math.round((-e.w/2+e.w*i/n)*1000)/1000);
+  xs.forEach(x=>[-yc,yc].forEach(y=>{const p=elLocal(e,x,y),k={id:uid(),type:'colmetal',x:r2(p[0]),y:r2(p[1]),rot:e.rot||0,piso:e.piso||1,w:.3,d:.3,h:hA,z:e.z||0,nota:'',par:e.id,colc:1,rel:[x,y,0]};P.elements.push(k)}));
+  const vol=1,rx=e.w/2+vol,ry=yc+vol;let r;
+  if(forma==='arco')r=newRoofBase({forma:'boveda',cx:e.x,cy:e.y,rx:r2(rx),ry:r2(ry),rot:e.rot||0,rise:r2(2*ry*.13),hA});
+  else{r=polyRoof([[-rx,-ry],[rx,-ry],[rx,ry],[-rx,ry]].map(p=>elLocal(e,...p)),hA,18);const Ls=r.pts.map((p,i)=>len(sub(r.pts[(i+1)%4],p))),mn=Math.min(...Ls);r.edges.forEach((ed,i)=>{if(Ls[i]<=mn+.01)ed.g=true})}
+  Object.assign(r,{piso:e.piso||1,court:e.id,cerchas:1,xs,yc,nota:'Cubierta '+c.n.toLowerCase()});(P.roofs||(P.roofs=[])).push(r);return r}
+function courtRoofSync(e){const r=(P.roofs||[]).find(x=>x.court===e.id);if(!r)return;const forma=r.forma==='boveda'?'arco':'aguas',hA=r.hA,mat=r.mt,rise=r.rise,p=r.forma==='poligono'?(r.edges.find(x=>!x.g)||{}).p:null;
+  const nr=courtCover(e,forma,hA);if(!nr)return;if(mat)nr.mt=mat;if(forma==='arco'&&rise)nr.rise=rise;if(p!=null)nr.edges.forEach(ed=>{if(!ed.g)ed.p=p})}
+/* cerchas y correas metálicas bajo la cubierta del polideportivo */
+function cerchas3D(G,r,zo){const e=P.elements.find(x=>x.id===r.court);if(!e||!r.xs)return;const mS=new THREE.MeshStandardMaterial({color:0x7d8a93,metalness:.6,roughness:.45});
+  const W=(x,y,z)=>{const p=elLocal(e,x,y);return new THREE.Vector3(p[0],z+zo,-p[1])};
+  const bar=(a,b,rd)=>{const d=new THREE.Vector3().subVectors(b,a),L=d.length();if(L<.01)return;const m=new THREE.Mesh(new THREE.CylinderGeometry(rd,rd,L,6),mS);m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());G.add(m)};
+  let zf;if(r.forma==='boveda'){const R=(r.ry*r.ry+r.rise*r.rise)/(2*Math.max(r.rise,.01));zf=y=>r.hA+Math.sqrt(Math.max(0,R*R-y*y))-(R-r.rise)}else{const p=((r.edges.find(x=>!x.g)||{}).p||18)/100;zf=y=>r.hA+(r.ry0||(r.yc+1)-Math.abs(y))*p}
+  if(r.forma!=='boveda'){const ry=r.yc+1,p=((r.edges.find(x=>!x.g)||{}).p||18)/100;zf=y=>r.hA+(ry-Math.abs(y))*p}
+  const N=16,yc=r.yc,dep=r.forma==='boveda'?.7:0;
+  r.xs.forEach(x=>{let pt=null,pb=null;for(let i=0;i<=N;i++){const y=-yc+2*yc*i/N,zt=zf(y)-.12,zb=r.forma==='boveda'?zt-dep:r.hA,t=W(x,y,zt),b=W(x,y,zb);
+      if(pt){bar(pt,t,.05);bar(pb,b,.05);bar(i%2?pt:pb,i%2?b:t,.03)}bar(t,b,.03);pt=t;pb=b}});
+  const xr=r.forma==='boveda'?r.rx:(r.xs[r.xs.length-1]-r.xs[0])/2+1;for(let i=0;i<=10;i++){const y=-yc-.8+(2*yc+1.6)*i/10;bar(W(-xr,y,zf(y)-.07),W(xr,y,zf(y)-.07),.035)}}
+function sport3D(e,c,sel3){const G=new THREE.Group(),h=Math.max(e.h,.02),st=new THREE.MeshStandardMaterial({color:sel3?0xd98200:0xdfe3e6,metalness:.5,roughness:.4}),wt=new THREE.MeshStandardMaterial({color:0xf5f5f2,roughness:.6}),
+  box=(w,hh,d,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),m||st);b.position.set(x,y,z);G.add(b);return b},cyl=(r,hh,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(r,r,hh,10),m||st);b.position.set(x,y,z);G.add(b);return b},hw=e.w/2,hd=e.d/2;
+  /* en el grupo: x local, y arriba, z = -y local */
+  if(c.sport==='hoop'){cyl(.07,3.35,0,1.675,hd-.1);box(.1,.1,e.d-.15,0,3.3,0);box(e.w,1.05,.04,0,3.425,-hd,wt);box(.59,.45,.045,0,3.2,-hd+.005,new THREE.MeshBasicMaterial({color:0x333333,wireframe:true}));const rim=new THREE.Mesh(new THREE.TorusGeometry(.225,.012,8,24),new THREE.MeshStandardMaterial({color:0xe67e22}));rim.rotation.x=Math.PI/2;rim.position.set(0,3.05,-(hd-.375));G.add(rim)}
+  else if(c.sport==='goal'){[-hw,hw].forEach(x=>cyl(.05,h,x,h/2,-hd,wt));const cb=box(e.w,.1,.1,0,h,-hd,wt);[-hw,hw].forEach(x=>box(.04,.04,e.d,x,.02,0,wt));box(e.w,.04,.04,0,.02,hd,wt);
+    const net=new THREE.Mesh(new THREE.PlaneGeometry(e.w,h),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false}));net.position.set(0,h/2,hd);G.add(net)}
+  else if(c.sport==='net'){[-hw,hw].forEach(x=>cyl(.05,h+.1,x,(h+.1)/2,0));const nh=Math.min(1,h*.5),net=new THREE.Mesh(new THREE.PlaneGeometry(e.w-.1,nh),new THREE.MeshLambertMaterial({color:0x222222,transparent:true,opacity:.45,side:THREE.DoubleSide,depthWrite:false}));net.position.set(0,h-nh/2,0);G.add(net);box(e.w-.1,.05,.01,0,h,0,wt)}
+  else if(c.sport==='fence'){const n=Math.max(1,Math.round(e.w/2.5));for(let i=0;i<=n;i++)cyl(.03,h,-hw+e.w*i/n,h/2,0);box(e.w,.04,.04,0,h,0);const m=new THREE.Mesh(new THREE.PlaneGeometry(e.w,h),new THREE.MeshLambertMaterial({color:0x8a9399,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));m.position.set(0,h/2,0);G.add(m)}
+  else if(c.sport==='grada'){const n=Math.max(2,Math.round(e.d/.7)),rh=h/n,m=new THREE.MeshStandardMaterial({color:sel3?0xd98200:0xb8bbb6,roughness:.9});for(let i=0;i<n;i++){const dd=e.d/n;box(e.w,rh*(i+1),dd,0,rh*(i+1)/2,-(-hd+dd*(i+.5)),m)}}
+  return G}
+const CTX={};
+function courtTex(e){const c=CAT[e.type],sk=e.sup||SURF_DEF[c.court],sf=SURF[sk]||SURF.pintura,[L,W]=fieldDims(e),key=[e.type,e.w,e.d,e.mg,sk].join('|');if(CTX[key])return CTX[key];
+  const ppm=Math.min(48,2048/Math.max(e.w,e.d)),cv=document.createElement('canvas');cv.width=Math.round(e.w*ppm);cv.height=Math.round(e.d*ppm);const g=cv.getContext('2d'),X=x=>(x+e.w/2)*ppm,Y=y=>(e.d/2-y)*ppm;
+  g.fillStyle=sf.m;g.fillRect(0,0,cv.width,cv.height);g.fillStyle=sf.f;g.fillRect(X(-L/2),Y(W/2),L*ppm,W*ppm);
+  if(sk==='grama'){g.globalAlpha=.07;g.fillStyle='#000';const n=Math.max(6,Math.round(L/5));for(let i=0;i<n;i+=2)g.fillRect(X(-L/2+L*i/n),Y(W/2),L/n*ppm,W*ppm);g.globalAlpha=1}
+  g.lineCap='round';g.lineJoin='round';courtLines(c.court,L,W).forEach(o=>{g.strokeStyle=LCOL3[o.col];g.lineWidth=Math.max(2,.06*ppm);g.beginPath();o.pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));if(o.closed)g.closePath();g.stroke()});
+  const t=new THREE.CanvasTexture(cv);try{t.anisotropy=Math.min(8,T3.r.capabilities.getMaxAnisotropy())}catch(_){}return CTX[key]=t}
+
 ['meson','lavaplatos','sanitario','lavamanos','lavadero','tablero','medidor'].forEach(k=>CAT[k].wall=1);
 Object.assign(CAT,{
   estufa:{n:'Estufa',w:.6,d:.6,h:.9,z:0,sym:'stove',fam:'cocina',wall:1},
@@ -746,6 +861,8 @@ function elPlan(dl,e,isSel,pnum){
   else if(c.circ){dl.push({k:'circle',c:[e.x,e.y],r:e.w/2,st,ly,fill:c.fill==='col'?'col':'el'})}
   else dl.push({k:'poly',pts:elCorners(e),closed:1,fill:c.fill==='col'?'col':(c.dash?null:'el'),st:c.dash?(isSel?'sel':'dash'):st,ly});
   const Lp=(x,y)=>elLocal(e,x,y);
+  if(c.court){courtPlan(dl,e,isSel);return}
+  if(c.sport)sportPlan(dl,e,isSel);
   if(c.stairs){const n=Math.max(2,Math.round(e.d/.28));for(let i=1;i<n;i++){const y=-e.d/2+i*e.d/n;dl.push(L_(Lp(-e.w/2,y),Lp(e.w/2,y),'thin',ly))}
     dl.push(L_(Lp(0,-e.d/2+.1),Lp(0,e.d/2-.15),'ink',ly),L_(Lp(0,e.d/2-.15),Lp(-.12,e.d/2-.35),'ink',ly),L_(Lp(0,e.d/2-.15),Lp(.12,e.d/2-.35),'ink',ly));txt(dl,Lp(0,-e.d/2+.12),'SUBE',1.6,{st:'ink2',dy:.4})}
   if(c.sym==='wc'){const pts=[];for(let i=0;i<=24;i++){const a=i/24*Math.PI*2;pts.push(Lp(Math.cos(a)*e.w*.42,-e.d*.12+Math.sin(a)*e.d*.33))}dl.push({k:'poly',pts,closed:1,st:'thin',ly,fill:null});dl.push(L_(Lp(-e.w/2,e.d/2-.18),Lp(e.w/2,e.d/2-.18),'thin',ly))}
@@ -753,7 +870,7 @@ function elPlan(dl,e,isSel,pnum){
   if(c.sym&&SYM[c.sym])symDraw(dl,e,c,ly,isSel?'sel':'thin');
   if(isSel&&c.nobox)dl.push({k:'poly',pts:elCorners(e),closed:1,fill:null,st:'sel',ly:'X'});
   if(c.sym==='shower'){dl.push(L_(Lp(-e.w/2,-e.d/2),Lp(e.w/2,e.d/2),'thin',ly),L_(Lp(-e.w/2,e.d/2),Lp(e.w/2,-e.d/2),'thin',ly))}
-  if(!c.sym&&!c.stairs&&c.fill!=='col'&&(e.w>.5||e.d>.5))txt(dl,[e.x,e.y],c.n,1.7,{st:'ink2',dy:-.6,ang:(e.w<e.d?rad((e.rot||0)+90):rad(e.rot||0))});
+  if(!c.sym&&!c.sport&&!c.stairs&&c.fill!=='col'&&(e.w>.5||e.d>.5))txt(dl,[e.x,e.y],c.n,1.7,{st:'ink2',dy:-.6,ang:(e.w<e.d?rad((e.rot||0)+90):rad(e.rot||0))});
 }
 
 function elevDL(s,rowW,frz){
@@ -1527,6 +1644,7 @@ function dragApply(d,q){
       Object.assign(o,{off:rl(off),w:Math.max(.1,rl(w)),h:Math.max(.1,rl(h)),sill:Math.max(0,rl(sill))});live={p:q,t:f2(o.w)+' × '+f2(o.h)+' · antepecho '+f2(o.sill)};break}
     case 'eh':{const w=d.obj;const v=Math.max(.3,rl(d.h0+dl[1]));w[d.key]=v;live={p:q,t:'Altura '+f2(v)};break}
   }
+  if(d.obj&&d.obj.type&&(d.kind==='el'||d.kind==='rot'||d.kind==='size')&&(CAT[d.obj.type]||{}).court)courtSyncAll();
 }
 function adjText(s,i,V){const n=V.length,closed=s.closed&&s.walls.length>=3;const out=[];[i-1,i].forEach(j=>{const a=closed?(j+n)%n:j,b=closed?(j+1)%n:j+1;if(a>=0&&b<n&&a!==b)out.push(f2(len(sub(V[b],V[a]))))});return out.join(' · ')}
 function snapSpace(s,d){/* pega un vértice del espacio a vértices de otros espacios */const tol=SNAPPX/view.scale;const mine=vertsOf(s).map(p=>toW(s,p));let best=null,bd=tol;
@@ -1597,6 +1715,7 @@ function placeEl(p,type){const c=CAT[type],snap=snapshot();const host=P.spaces.f
   const e={id:uid(),type,x:r2(p[0]),y:r2(p[1]),rot:0,piso:view.piso,w:c.w,d:c.d,h:(type==='columna'||type==='colcirc')&&host?host.h:c.h,z:c.z+(host?host.npt:0),nota:'',pat:view.patType||'Humedad'};
   if(host){const nw=nearestWall(p,40);if(nw&&!c.circ&&!c.marker){e.rot=normA(Math.round(((nw.s.rot||0)+nw.sg.w.ang)/90)*90%180===0?0:90);if(type==='escalera'||type==='meson')e.rot=normA((nw.s.rot||0)+deg(Math.atan2(nw.sg.d[1],nw.sg.d[0])))}}
   const sn=snapEl(e,[e.x,e.y]);e.x=r2(sn.p[0]);e.y=r2(sn.p[1]);if(sn.rot!=null)e.rot=sn.rot;P.elements.push(e);sel={t:'el',eid:e.id};
+  if(c.court){e.rot=0;e.mg=c.mg;e.sup=SURF_DEF[c.court];if(view.courtEq!==false)addCourtKit(e);courtSyncAll()}
   const d=startDrag('el',p,{obj:e,o0:[e.x,e.y],created:true});d.snap=snap;d.moved=true;return d}
 
 /* ---- dibujar muros ---- */
@@ -1940,6 +2059,12 @@ function propsModel(){let t='',info='';const F=[],A=[],f=(l,o,k,v,x)=>F.push(Obj
   else if(sel.t==='el'&&curEl()){const e=curEl(),c=CAT[e.type]||CAT.mueble;t=c.n;
     if(c.marker)f('Altura','el','z',e.z,{full:1});
     else if(c.circ){f('Diámetro','el','w',e.w);f('Alto','el','h',e.h);f('Base','el','z',e.z)}
+    else if(c.court){const [L,W]=fieldDims(e),rf=(P.roofs||[]).find(r=>r.court===e.id),kit=P.elements.some(x=>x.par===e.id&&x.kit);f('Largo total','el','w',e.w);f('Ancho total','el','d',e.d);f('Franja alrededor','el','mg',e.mg??c.mg);f('Giro (°)','el','rot',e.rot);
+      var extra=`<div class="cap">Superficie</div><div class="chips">${Object.entries(SURF).map(([k,v])=>`<button class="${(e.sup||SURF_DEF[c.court])===k?'on':''}" data-pc="csup" data-v="${k}">${v.n}</button>`).join('')}</div>
+        <div class="cap">Cubierta del polideportivo</div><div class="chips"><button class="${rf&&rf.forma==='boveda'?'on':''}" data-pc="croof" data-v="arco">⌒ En arco</button><button class="${rf&&rf.forma==='poligono'?'on':''}" data-pc="croof" data-v="aguas">⋀ A dos aguas</button><button data-pc="croof" data-v="">Sin cubierta</button></div>
+        ${rf?`<div class="cap">Altura libre (hasta donde arranca la cubierta)</div><div class="chips">${[6,7,8,9,10,12].map(v=>`<button class="${Math.abs(rf.hA-v)<.01?'on':''}" data-pc="chA" data-v="${v}">${v} m</button>`).join('')}</div>`:''}
+        <div class="chips" style="margin-top:6px"><button class="${kit?'on':''}" data-pc="ckit">${kit?'Con tableros / porterías / malla':'Sin equipos'}</button></div>`;
+      info='Campo de juego '+f2(L)+' × '+f2(W)+' m'+(rf?' · cubierta '+(rf.forma==='boveda'?'en arco':'a dos aguas')+' a '+f2(rf.hA)+' m':'')+'. Al mover o girar la cancha, la siguen sus equipos, columnas y cubierta.'}
     else{f('Ancho','el','w',e.w);f('Fondo','el','d',e.d);f('Alto','el','h',e.h);f('Giro (°)','el','rot',e.rot)}
     if(!c.marker)A.push(['rot90','Girar 90°']);A.push(['dup','Duplicar'],['del','Eliminar','dng'])}
   else if(sel.t==='space'&&curSpace()){var extra;const s=curSpace(),g=geom(s);t=g.closed?spName(s):'Muros abiertos';
@@ -2073,6 +2198,12 @@ window.addEventListener('resize',()=>placeProps());
     if(c==='newtipo'){const o=curOp();if(o){pushUndo();const code=nextTipo(P,o.type);P.opTypes[code]={type:o.type,sub:o.sub||'',w:o.w,h:o.h,sill:o.sill};o.tipo=code;(view.tipoCur||(view.tipoCur={}))[o.type]=code;saved();renderAll(true);toast('Ahora es el tipo '+code)}return}
     if(c==='lcol'){const v=b.dataset.v;view.linCol=v;lsSet('lev.linCol',v);const l=sel.t==='line'&&curLine();if(l){pushUndo();l.color=v;saved();renderAll(true)}else renderProps();return}
     if(c==='lmode'){view.linMode=b.dataset.v;ldraft=null;renderProps();draw2D();return}
+    if(c==='csup'||c==='croof'||c==='chA'||c==='ckit'){const e=sel.t==='el'&&curEl();if(!e||!(CAT[e.type]||{}).court)return;pushUndo();
+      if(c==='csup')e.sup=b.dataset.v;
+      if(c==='croof'){courtCover(e,b.dataset.v,null);if(b.dataset.v){view.roofs=true;toast('Cubierta '+(b.dataset.v==='arco'?'en arco':'a dos aguas')+' con columnas y cerchas. Ajusta la altura libre aquí; la pendiente o flecha, tocando la cubierta.')}}
+      if(c==='chA'){const r=(P.roofs||[]).find(x=>x.court===e.id);if(r){r.hA=+b.dataset.v;P.elements.forEach(k=>{if(k.par===e.id&&k.colc)k.h=r.hA})}}
+      if(c==='ckit'){if(P.elements.some(x=>x.par===e.id&&x.kit))P.elements=P.elements.filter(x=>!(x.par===e.id&&x.kit));else addCourtKit(e)}
+      saved();renderAll(true);propsSig='';renderProps();return}
     if(c==='txsz'||c==='txcol'||c==='txbold'||c==='txrot'){const x=sel.t==='text'&&curTxt();
       if(x){pushUndo();if(c==='txsz')x.size=b.dataset.v;if(c==='txcol')x.color=b.dataset.v;if(c==='txbold')x.bold=x.bold?0:1;if(c==='txrot'){let a=((x.ang||0)+(+b.dataset.v))%360;if(a>180)a-=360;if(a<=-180)a+=360;x.ang=a}saved();renderAll(true);propsSig='';renderProps();return}
       if(c==='txsz'){view.txSize=b.dataset.v;lsSet('lev.txSize',view.txSize)}if(c==='txcol'){view.txCol=b.dataset.v;lsSet('lev.txCol',view.txCol)}if(c==='txbold'){view.txBold=!view.txBold;lsSet('lev.txBold',view.txBold?'1':'')}renderProps();return}
@@ -2390,7 +2521,7 @@ renderRail();
 /* ============ guardado ============ */
 let DB=null,remoteQ=new Set(),remoteT=null,remoteBusy=false;
 function saveLocal(){lsSet('lev.projects',JSON.stringify(store.projects));lsSet('lev.current',store.current||'')}
-function saved(){P.updated=Date.now();store.projects[P.id]=P;saveLocal();queueRemote(P.id)}
+function saved(){try{courtSyncAll()}catch(_){}P.updated=Date.now();store.projects[P.id]=P;saveLocal();queueRemote(P.id)}
 function queueRemote(id){if(!DB)return;remoteQ.add(id);clearTimeout(remoteT);remoteT=setTimeout(flushRemote,1500);setSync('Guardando…')}
 async function flushRemote(){if(!DB||remoteBusy)return;remoteBusy=true;try{for(const id of [...remoteQ]){remoteQ.delete(id);const p=store.projects[id];const ref=DB.db.doc(DB.col+'/'+id);if(!p){await ref.delete();continue}await ref.set({name:p.name,updated:p.updated,json:JSON.stringify(p)})}setSync('Guardado en tu cuenta')}catch(e){setSync('Guardado en este dispositivo');console.warn(e)}remoteBusy=false;if(remoteQ.size)flushRemote()}
 function setSync(t){$('#sync').textContent=t}
@@ -2409,7 +2540,8 @@ function pushUndo(){undoS.push(JSON.stringify(P));if(undoS.length>60)undoS.shift
 function changed(){saved();renderAll()}
 function doUndo(){if(!undoS.length)return;redoS.push(JSON.stringify(P));P=JSON.parse(undoS.pop());fixSel();saved();renderAll()}
 function doRedo(){if(!redoS.length)return;undoS.push(JSON.stringify(P));P=JSON.parse(redoS.pop());fixSel();saved();renderAll()}
-function fixSel(){if(sel.t==='line'&&!curLine())sel={t:'proj'};if(sel.t==='dim'&&!curDim())sel={t:'proj'};if(sel.t==='text'&&!curTxt())sel={t:'proj'};if(sel.sid&&!curSpace())sel={t:'proj'};else if(sel.t==='wall'&&!curWall())sel={t:'space',sid:sel.sid};if(sel.t==='el'&&!curEl())sel={t:'proj'};if(sel.t==='op'&&!curOp())sel={t:'proj'};if(sel.t==='roof'&&!curRoof())sel={t:'proj'};if(sel.t==='zone'&&!curZone())sel={t:'proj'};if(sel.t==='slab'&&!curSlab())sel={t:'proj'};if(sel.t==='stair'&&!curStair())sel={t:'proj'};if(sel.t==='section'&&!curSection())sel={t:'proj'}}
+function courtCleanup(){const ids=new Set(P.elements.map(e=>e.id));const gone=x=>x.par&&!ids.has(x.par);if(P.elements.some(gone))P.elements=P.elements.filter(x=>!gone(x));if((P.roofs||[]).some(r=>r.court&&!ids.has(r.court)))P.roofs=P.roofs.filter(r=>!(r.court&&!ids.has(r.court)))}
+function fixSel(){try{courtCleanup()}catch(_){}if(sel.t==='line'&&!curLine())sel={t:'proj'};if(sel.t==='dim'&&!curDim())sel={t:'proj'};if(sel.t==='text'&&!curTxt())sel={t:'proj'};if(sel.sid&&!curSpace())sel={t:'proj'};else if(sel.t==='wall'&&!curWall())sel={t:'space',sid:sel.sid};if(sel.t==='el'&&!curEl())sel={t:'proj'};if(sel.t==='op'&&!curOp())sel={t:'proj'};if(sel.t==='roof'&&!curRoof())sel={t:'proj'};if(sel.t==='zone'&&!curZone())sel={t:'proj'};if(sel.t==='slab'&&!curSlab())sel={t:'proj'};if(sel.t==='stair'&&!curStair())sel={t:'proj'};if(sel.t==='section'&&!curSection())sel={t:'proj'}}
 
 /* ============ inspector ============ */
 const insp=$('#insp');
@@ -2992,12 +3124,15 @@ function build3D(refit){
   if(view.roofs)(P.roofs||[]).forEach(r=>{const pos=[],uv=[];const zo=LZ(r.piso);roofTris(r).forEach(t=>{t.forEach(q=>pos.push(q[0],q[2]+zo,-q[1]));
       const A=t[0],B=t[1],C=t[2],u=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],v=[C[0]-A[0],C[1]-A[1],C[2]-A[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const nl=Math.hypot(...n)||1;n=n.map(x=>x/nl);if(n[2]<0)n=n.map(x=>-x);
       const hl=Math.hypot(n[0],n[1]);if(hl<1e-4)t.forEach(q=>uv.push(q[0],q[1]));else{const d=[n[0]/hl,n[1]/hl],ud=[-d[1],d[0]],cz=Math.max(.05,n[2]);t.forEach(q=>uv.push(q[0]*ud[0]+q[1]*ud[1],(q[0]*d[0]+q[1]*d[1])/cz))}});if(!pos.length)return;
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();const rSel=sel.rid===r.id,rmh=new THREE.Mesh(geo,r.mt?matSpec(r.mt,'',TX,rSel):rSel?mWallSel:mRoof);rmh.userData.pick={t:'roof',rid:r.id};G.add(rmh);edges(geo,G)});
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();const rSel=sel.rid===r.id,rmh=new THREE.Mesh(geo,r.mt?matSpec(r.mt,'',TX,rSel):rSel?mWallSel:mRoof);rmh.userData.pick={t:'roof',rid:r.id};G.add(rmh);if(r.cerchas)cerchas3D(G,r,zo);edges(geo,G)});
   const mSlab=TX?matSpec({k:'concreto',sc:1.5},'',TX,false):M(0xb8bdb9);(P.slabs||[]).forEach(sl=>{const sh=new THREE.Shape(sl.pts.map(q=>new THREE.Vector2(q[0],q[1])));(sl.holes||[]).forEach(h=>sh.holes.push(new THREE.Path(h.map(q=>new THREE.Vector2(q[0],q[1])))));const geo=new THREE.ExtrudeGeometry(sh,{depth:sl.esp,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,LZ(sl.piso)+sl.z-sl.esp,0);const smh=new THREE.Mesh(geo,sel.lid===sl.id?(sl.mt?matSpec(sl.mt,'',TX,true):mWallSel):sl.mt?matSpec(sl.mt,'',TX,false):mSlab);smh.userData.pick={t:'slab',lid:sl.id};G.add(smh);edges(geo,G)});
   (P.stairs||[]).forEach(st=>{const Gs=stairGeo(st),z0=LZ(st.piso);[...Gs.T.map(t=>({poly:t.poly,z1:t.z1})),...Gs.LD.map(l=>({poly:l.poly,z1:l.z}))].forEach(t=>{const zt=z0+t.z1,zb=Math.max(z0,zt-Gs.ch-.15);const sh=new THREE.Shape(t.poly.map(q=>new THREE.Vector2(q[0],q[1])));const geo=new THREE.ExtrudeGeometry(sh,{depth:zt-zb,bevelEnabled:false});geo.rotateX(-Math.PI/2);geo.translate(0,zb,0);(()=>{const smm=new THREE.Mesh(geo,sel.eid2===st.id?mWallSel:mEl);smm.userData.pick={t:'stair',eid2:st.id};G.add(smm)})()})});
   P.elements.forEach(e=>{const c=CAT[e.type]||CAT.mueble;let mesh;
     if(c.marker){mesh=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),mPat);mesh.position.set(e.x,LZ(e.piso)+(e.z||0),-e.y);G.add(mesh);return}
     const h=Math.max(e.h,.02);
+    if(c.court){const isS=sel.t==='el'&&sel.eid===e.id,side=new THREE.MeshStandardMaterial({color:isS?0xd98200:0xb9bbb6,roughness:.9}),top=new THREE.MeshStandardMaterial({map:courtTex(e),roughness:.85,emissive:isS?0x3a2200:0});
+      const m=new THREE.Mesh(new THREE.BoxGeometry(e.w,h,e.d),[side,side,top,side,side,side]);m.userData.pick={t:'el',eid:e.id};m.position.set(e.x,LZ(e.piso)+(e.z||0)+h/2,-e.y);m.rotation.y=rad(e.rot||0);G.add(m);return}
+    if(c.sport&&c.sport!=='grada'||c.sport==='grada'){const g3=sport3D(e,c,sel.t==='el'&&sel.eid===e.id);g3.userData.pick={t:'el',eid:e.id};g3.position.set(e.x,LZ(e.piso)+(e.z||0),-e.y);g3.rotation.y=rad(e.rot||0);G.add(g3);return}
     if(c.stairs){const grp=new THREE.Group();const n=Math.max(2,Math.round(e.d/.28)),rh=h/n;for(let i=0;i<n;i++){const bg=new THREE.BoxGeometry(e.w,rh*(i+1),e.d/n);const mm=new THREE.Mesh(bg,mEl);mm.position.set(0,rh*(i+1)/2,-e.d/2+e.d/n*(i+.5));mm.position.z*=-1;grp.add(mm)}grp.position.set(e.x,LZ(e.piso)+(e.z||0),-e.y);grp.rotation.y=rad(e.rot||0);G.add(grp);return}
     if(e.type==='arbol'){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,h*.45,10),mCol);t.position.set(e.x,LZ(e.piso)+(e.z||0)+h*.225,-e.y);G.add(t);const cp=new THREE.Mesh(new THREE.SphereGeometry(e.w/2,18,12),new THREE.MeshLambertMaterial({color:0x6f9a5b}));cp.scale.y=(h*.6)/(e.w);cp.position.set(e.x,LZ(e.piso)+(e.z||0)+h*.7,-e.y);G.add(cp);return}
     const geo=c.circ?new THREE.CylinderGeometry(e.w/2,e.w/2,h,24):new THREE.BoxGeometry(e.w,h,e.d);mesh=new THREE.Mesh(geo,sel.t==='el'&&sel.eid===e.id?mWallSel:c.fill==='col'?mCol:mEl);mesh.userData.pick={t:'el',eid:e.id};mesh.position.set(e.x,LZ(e.piso)+(e.z||0)+h/2,-e.y);mesh.rotation.y=rad(e.rot||0);G.add(mesh);

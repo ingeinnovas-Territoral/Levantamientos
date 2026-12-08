@@ -148,6 +148,11 @@ Con el iPad conectado:
   - Las camas, sofás, clósets y aparatos se pegan solos al muro, con el respaldo contra la pared.
   - En el DXF van en la capa MOBILIARIO.
 - **Elemento** (columnas, vigas, aparatos, tanques…): elige el elemento, tócalo en el plano y arrástralo a donde quieras. Cerca de una esquina o de un muro se pega solo.
+- **Escenarios deportivos** (Elemento → familia *Escenarios deportivos*): cancha múltiple, baloncesto, microfútbol, voleibol, tenis, fútbol 5 / sintética y fútbol 11, con sus líneas reglamentarias. En la cancha múltiple, las líneas de microfútbol van en blanco, las de baloncesto en amarillo y las de voleibol en azul.
+  - La cancha trae sus **equipos** puestos en su sitio: tableros de baloncesto, porterías y malla. También hay gradería, banca, malla de cerramiento y columna metálica para poner aparte.
+  - En el cuadro de la cancha cambias el largo y el ancho total, la **franja alrededor** y la **superficie** (pintura, concreto, grama, madera, arcilla). El botón de equipos los quita o los vuelve a poner.
+  - **Cubierta del polideportivo:** **En arco** o **A dos aguas**. Pone la cubierta con un metro de voladizo, columnas metálicas cada 6 m a lado y lado, y en el 3D las cerchas y las correas. La **altura libre** se elige ahí mismo (6 a 12 m; para baloncesto se recomienda de 7 m en adelante). La flecha del arco o la pendiente se cambian tocando la cubierta, y el material (zinc, termoacústica…) desde el 3D.
+  - Al mover o girar la cancha la siguen sus equipos, columnas y cubierta. Si borras la cancha, se borra todo lo suyo (↶ deshace).
   - El círculo de arriba lo gira.
   - El punto de la esquina cambia su tamaño.
 - **Puertas y ventanas por tipos (V1, V2, P1…):** la puerta o ventana nueva sale igual a la última que configuraste de ese tipo.
